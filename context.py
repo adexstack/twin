@@ -1,6 +1,23 @@
+from pathlib import Path
+
 from pypdf import PdfReader
 
-reader = PdfReader("linkedin.pdf")
+MODULE_DIR = Path(__file__).parent
+LINKEDIN_PDF_PATH = MODULE_DIR / "linkedin.pdf"
+SUMMARY_TXT_PATH = MODULE_DIR / "summary.txt"
+
+if not LINKEDIN_PDF_PATH.is_file():
+    raise FileNotFoundError(
+        f"Required profile file not found: {LINKEDIN_PDF_PATH}. "
+        "The digital twin cannot start without it."
+    )
+if not SUMMARY_TXT_PATH.is_file():
+    raise FileNotFoundError(
+        f"Required profile file not found: {SUMMARY_TXT_PATH}. "
+        "The digital twin cannot start without it."
+    )
+
+reader = PdfReader(LINKEDIN_PDF_PATH)
 
 linkedin = ""
 for page in reader.pages:
@@ -8,7 +25,7 @@ for page in reader.pages:
     if text:
         linkedin += text
 
-with open("summary.txt", "r", encoding="utf-8") as f:
+with open(SUMMARY_TXT_PATH, "r", encoding="utf-8") as f:
     summary = f.read()
 
 TWIN_SYSTEM_PROMPT = f"""

@@ -74,16 +74,16 @@ openai = OpenAI(
 ```
 
 **Tasks**
-- [ ] Explicit `httpx.Timeout` + `max_retries=1` on the OpenAI client
-- [ ] Handle `APITimeoutError`, `APIConnectionError`, `RateLimitError`, `APIStatusError`,
+- [x] Explicit `httpx.Timeout` + `max_retries=1` on the OpenAI client
+- [x] Handle `APITimeoutError`, `APIConnectionError`, `RateLimitError`, `APIStatusError`,
       and unexpected exceptions — log internally, never expose a stack trace to visitors
-- [ ] Validate required Pushover env vars at startup with a clear error
-- [ ] Add a short HTTP timeout to the Pushover call in `tools.py`
-- [ ] `raise_for_status()` on the Pushover response; stop returning `"OK"` on failure
-- [ ] Wrap Pushover so a notification failure never breaks the chat response
-- [ ] Application-level validation of tool-supplied email addresses
-- [ ] Mask emails in logs
-- [ ] `context.py`: resolve `summary.txt` / `linkedin.pdf` via `pathlib.Path(__file__)`,
+- [x] Validate required Pushover env vars at startup with a clear error
+- [x] Add a short HTTP timeout to the Pushover call in `tools.py`
+- [x] `raise_for_status()` on the Pushover response; stop returning `"OK"` on failure
+- [x] Wrap Pushover so a notification failure never breaks the chat response
+- [x] Application-level validation of tool-supplied email addresses
+- [x] Mask emails in logs
+- [x] `context.py`: resolve `summary.txt` / `linkedin.pdf` via `pathlib.Path(__file__)`,
       with a clear startup error if either is missing
 
 **Verify**
@@ -115,21 +115,21 @@ Open stream
 A naive text-only generator will silently break the contact and unknown-question tools.
 
 **Tasks**
-- [ ] Convert `chat()` to a generator yielding progressively longer strings
-- [ ] Accumulate tool-call name + arguments by index across chunks
-- [ ] Support multiple tool calls in a single round
-- [ ] Cap tool-call rounds at 3
-- [ ] Use a context manager for the stream
-- [ ] Yield a purposeful first status instead of an empty string
-- [ ] Preserve the final assistant message (with tool calls/results) in history
-- [ ] Handle malformed tool-call JSON gracefully
+- [x] Convert `chat()` to a generator yielding progressively longer strings
+- [x] Accumulate tool-call name + arguments by index across chunks
+- [x] Support multiple tool calls in a single round
+- [x] Cap tool-call rounds at 3
+- [x] Use a context manager for the stream
+- [x] Yield a purposeful first status instead of an empty string
+- [x] Preserve the final assistant message (with tool calls/results) in history
+- [x] Handle malformed tool-call JSON gracefully
 
 **Verify**
-- Text appears incrementally in the browser, not in one block
-- Ask a question that triggers the contact tool → the tool fires and the answer completes
-- Force two tool calls in one turn → both execute
-- Feed deliberately fragmented tool-call JSON in a unit test → reassembles correctly
-- Feed invalid tool-call JSON → graceful message, no crash
+- [x] Text appears incrementally in the browser, not in one block
+- [x] Ask a question that triggers the contact tool → the tool fires and the answer completes
+- [x] Force two tool calls in one turn → both execute
+- [ ] Feed deliberately fragmented tool-call JSON in a unit test → reassembles correctly
+- [x] Feed invalid tool-call JSON → graceful message, no crash
 
 ---
 
