@@ -17,8 +17,31 @@ dependencies = [
 dev = [
     "pytest>=9.1.1",
     "pytest-cov>=7.1.0",
+    "ruff>=0.16.0",
 ]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "G"]
+# SIM117: the gr.Blocks / gr.Column nesting in app.py mirrors the UI tree it builds --
+# collapsing it into one `with` makes the layout harder to read, not easier.
+ignore = ["SIM117"]
+
+[tool.ruff.lint.per-file-ignores]
+# Both files deliberately run code before their imports, and say why inline:
+# app.py captures PROCESS_START_TIME before importing `context` (which parses the PDF),
+# and conftest.py neuters `load_dotenv` before anything can import `tools`/`app`.
+"app.py" = ["E402"]
+"tests/conftest.py" = ["E402"]
+# context.py is one long f-string prompt whose lines are deliberately unwrapped --
+# tests/test_prompt.py asserts on substrings that must not be broken across lines.
+"context.py" = ["E501"]
+# styles.py is a CSS/JS string literal, not Python that benefits from a line budget.
+"styles.py" = ["E501"]
 

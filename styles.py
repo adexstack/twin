@@ -7,10 +7,8 @@ PURPLE = "#753991"
 EXAMPLES = [
     "How has Seyi led quality engineering teams?",
     "What is Seyi's experience with test automation?",
-    "How does Seyi evaluate RAG systems and AI agents?",
+    "What is Seyi's experience with Agentic and Generative AI Testing?",
     "Which roles is Seyi currently considering?",
-    "Summarise Seyi's suitability for a Lead QA role.",
-    "How can I arrange a conversation with Seyi?",
 ]
 
 CSS = """
@@ -24,7 +22,12 @@ CSS = """
   --twin-border: #2a2a32;
   --twin-border-strong: #3a3a44;
   --twin-text: #ececef;
-  --twin-muted: #8c8c95;
+  --twin-muted: #a5a5af;
+  /* Text-bearing variants of the blue accent. `--twin-blue` stays #209dd7 for borders
+     and hovers, but white on it is only 3.06:1 — below AA — so filled bubbles use the
+     darker tone instead (5.60:1). */
+  --twin-blue-bubble: #17708f;
+  --twin-link: var(--twin-gold);
 }
 
 /* Light mode: Gradio adds `.dark` to <body> when dark; absence = light.
@@ -36,7 +39,10 @@ body:not(.dark) {
   --twin-border: #dcdce2;
   --twin-border-strong: #b8b8c0;
   --twin-text: #1a1a20;
-  --twin-muted: #6a6a72;
+  --twin-muted: #5a5a62;
+  /* Gold on a light background is 1.81:1 — unreadable. Links get a dark amber in
+     light mode (5.93:1) while keeping the same hue family as the gold accent. */
+  --twin-link: #7a5800;
 }
 
 footer, .built-with, .show-api, .api-docs { display: none !important; }
@@ -118,21 +124,38 @@ html, body, gradio-app { background: var(--twin-bg) !important; }
   color: var(--twin-muted) !important;
   font-size: 12px !important;
   margin: 12px 0 0 !important;
-  padding: 10px 12px !important;
-  border: 1px solid var(--twin-border) !important;
-  background: var(--twin-surface) !important;
 }
 #twin-app .twin-footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   color: var(--twin-muted) !important;
   font-size: 12px !important;
   margin: 20px 0 0 !important;
   padding-top: 14px !important;
   border-top: 1px solid var(--twin-border) !important;
 }
-#twin-app .twin-footer a {
-  color: var(--twin-gold) !important;
-  text-decoration: underline;
-  margin-right: 14px;
+/* Gradio's own `.prose` styling colours anchors and SVGs inside a gr.HTML block and
+   beats a plain `#twin-app .twin-footer a` rule — confirmed live: the anchor stayed one
+   fixed colour across both themes while its parent <p> flipped correctly. Inheriting
+   from that <p>, at a specificity Gradio's prose rules don't reach, is what actually
+   holds. */
+#twin-app p.twin-footer a,
+#twin-app p.twin-footer a:link,
+#twin-app p.twin-footer a:visited {
+  display: inline-flex;
+  align-items: center;
+  color: inherit !important;
+  text-decoration: none !important;
+}
+#twin-app p.twin-footer a:hover,
+#twin-app p.twin-footer a:focus-visible { color: var(--twin-link) !important; }
+#twin-app p.twin-footer a svg {
+  width: 20px;
+  height: 20px;
+  color: inherit !important;
+  fill: currentColor !important;
+  stroke: none !important;
 }
 
 /* ---------- Sharp corners on structural pieces ---------- */
@@ -154,10 +177,12 @@ html, body, gradio-app { background: var(--twin-bg) !important; }
   display: none !important;
 }
 
-/* ---------- Chatbot frame ---------- */
+/* ---------- Chatbot frame ----------
+   Stronger border than the rest of the page so the chat reads as its own surface
+   rather than blending into the landing content above it. */
 #twin-chatbot {
   background: var(--twin-surface) !important;
-  border: 1px solid var(--twin-border) !important;
+  border: 1px solid var(--twin-border-strong) !important;
   min-height: 460px !important;
   box-shadow: none !important;
 }
@@ -188,7 +213,7 @@ html, body, gradio-app { background: var(--twin-bg) !important; }
 #twin-app .message-row.user-row .bubble,
 #twin-app .message-row[data-role="user"] .message,
 #twin-app .message-row[data-role="user"] .message-bubble {
-  background: var(--twin-blue) !important;
+  background: var(--twin-blue-bubble) !important;
   color: #ffffff !important;
 }
 
@@ -269,8 +294,16 @@ html, body, gradio-app { background: var(--twin-bg) !important; }
 }
 #twin-app .message-row .message a,
 #twin-app .message-row .message-bubble a {
-  color: var(--twin-gold) !important;
+  color: var(--twin-link) !important;
   text-decoration: underline;
+}
+/* User bubbles are a dark fill in both themes — a light-mode link colour chosen for a
+   pale background would vanish on it, so links there stay light. */
+#twin-app .message-row.user-row .message a,
+#twin-app .message-row[data-role="user"] .message a,
+#twin-app .message-row.user-row .message-bubble a,
+#twin-app .message-row[data-role="user"] .message-bubble a {
+  color: #ffffff !important;
 }
 
 /* ---------- Input row alignment ---------- */
@@ -341,6 +374,60 @@ html, body, gradio-app { background: var(--twin-bg) !important; }
   border-color: #ffc320 !important;
   color: #111111 !important;
 }
+
+/* ---------- Submit button as a chat bubble ----------
+   Overrides the blanket `border-radius: 0` above for this control only, and drops the
+   uppercase/letter-spacing treatment the other buttons get — the label is a sentence
+   here, not a chip. The ::after triangle is the bubble's tail; it sits outside the
+   button box, so the input row must not clip it. */
+#twin-app button.primary,
+#twin-app button.submit,
+#twin-app button.submit-button,
+#twin-app .submit-button,
+#twin-app button.lg.primary {
+  border-radius: 20px !important;
+  text-transform: none !important;
+  letter-spacing: 0.01em !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  position: relative !important;
+  overflow: visible !important;
+  margin-bottom: 6px !important;
+}
+#twin-app button.primary::after,
+#twin-app button.submit::after,
+#twin-app button.submit-button::after,
+#twin-app .submit-button::after,
+#twin-app button.lg.primary::after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  left: 16px;
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 0 solid transparent;
+  border-top: 7px solid var(--twin-gold);
+}
+#twin-app button.primary:hover::after,
+#twin-app button.submit:hover::after,
+#twin-app button.submit-button:hover::after,
+#twin-app .submit-button:hover::after,
+#twin-app button.lg.primary:hover::after {
+  border-top-color: #ffc320;
+}
+
+/* The tail is drawn outside the button's box — anything clipping the input row would
+   cut it off. */
+#twin-app .input-row,
+#twin-app .gr-input-row,
+#twin-app .chat-input-row,
+#twin-app form[class*="input"] { overflow: visible !important; }
+
+#twin-app button.primary:focus-visible,
+#twin-app button.submit-button:focus-visible,
+#twin-app .submit-button:focus-visible { border-radius: 20px !important; }
 
 /* ---------- Stop button: visually distinct from submit/clear/retry/copy ---------- */
 #twin-app button.stop-button,

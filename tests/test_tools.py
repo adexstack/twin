@@ -3,6 +3,10 @@ import requests
 
 import tools
 
+# Captured at import time, before conftest's autouse `recorded_pushes` fixture swaps
+# `tools.push` out -- the test below exercises the real implementation, not a double.
+REAL_PUSH = tools.push
+
 
 def test_pushover_failure_does_not_raise_for_user_details(monkeypatch):
     def raise_error(*a, **k):
@@ -55,6 +59,7 @@ def test_push_raises_for_non_2xx_response(monkeypatch):
             raise requests.HTTPError("500 Server Error")
 
     monkeypatch.setattr("requests.post", lambda *a, **k: FakeResponse())
+    monkeypatch.setattr("tools.push", REAL_PUSH)
 
     with pytest.raises(requests.HTTPError):
         tools.push("hello")

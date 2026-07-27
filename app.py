@@ -9,10 +9,12 @@ import logging
 import queue
 import threading
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import Iterator
 
+import gradio as gr
 import httpx
+from dotenv import load_dotenv
 from openai import (
     APIConnectionError,
     APIStatusError,
@@ -22,10 +24,13 @@ from openai import (
 )
 
 from context import TWIN_SYSTEM_PROMPT
-from tools import tools, handle_tool_calls, send_rate_limited_alert
-from styles import CSS, JS, EXAMPLES
-from dotenv import load_dotenv
-import gradio as gr
+from styles import CSS, EXAMPLES, JS
+from tools import (
+    handle_tool_calls,
+    notify_unanswered_question,
+    send_rate_limited_alert,
+    tools,
+)
 
 load_dotenv(override=True)
 
@@ -57,6 +62,31 @@ HARD_STOP_MESSAGE = (
     "This response is taking longer than expected. Please try again in a moment, or "
     "leave your contact details and Seyi can follow up directly."
 )
+
+# Backstop for when the model answers "I don't know" in prose but skips the
+# `record_unknown_question` tool — the owner would otherwise never hear about the gap.
+# Matched against the answer with curly apostrophes folded to straight, since the model
+# emits U+2019 and a literal "doesn't" check would miss every real case.
+UNANSWERED_PHRASES = (
+    "doesn't specify",
+    "does not specify",
+    "isn't specified",
+    "is not specified",
+    "isn't mentioned",
+    "is not mentioned",
+    "doesn't mention",
+    "does not mention",
+    "don't have information",
+    "don't have that information",
+    "no information about",
+    "i don't know",
+)
+
+
+def _looks_unanswered(answer: str) -> bool:
+    normalised = answer.replace("’", "'").lower()
+    return any(phrase in normalised for phrase in UNANSWERED_PHRASES)
+
 
 openai = OpenAI(
     timeout=httpx.Timeout(timeout=40.0, connect=5.0, read=30.0, write=10.0),
@@ -126,6 +156,10 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
     request_start = time.monotonic()
     is_cold_start = not _served_first_request
     _served_first_request = True
+    # Empty history == first message of a visitor's session. Clearing the chat or
+    # refreshing the page also resets it, so this counts those as new sessions too.
+    is_new_session = not history
+    called_tool_names: set[str] = set()
 
     # Structured, PII-free per-request metrics — one line, logged in `finally` so it
     # fires on every exit path (success, round-limit fallback, exception, or the
@@ -182,8 +216,9 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
                     if live_stream is not None:
                         try:
                             live_stream.close()
-                        except Exception as exc:  # best-effort — a blocked socket read may not unblock immediately
-                            logger.debug("Best-effort stream close after hard stop failed: %s", exc)
+                        # Best-effort: a blocked socket read may not unblock immediately.
+                        except Exception as exc:
+                            logger.debug("Stream close after hard stop failed: %s", exc)
                     metrics["status"] = "hard_stop"
                     yield HARD_STOP_MESSAGE
                     return
@@ -206,7 +241,9 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
                             and elapsed >= STATUS_ESCALATIONS[escalation_stage][0]
                         ):
                             yield STATUS_ESCALATIONS[escalation_stage][1]
-                            metrics["status_escalations"].append(STATUS_ESCALATIONS[escalation_stage][0])
+                            metrics["status_escalations"].append(
+                                STATUS_ESCALATIONS[escalation_stage][0]
+                            )
                             escalation_stage += 1
                     continue
 
@@ -254,6 +291,7 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
 
             tool_calls = _finalize_tool_calls(tool_buffers)
             metrics["tool_call_count"] += len(tool_calls)
+            called_tool_names.update(call["function"]["name"] for call in tool_calls)
             messages.append(
                 {"role": "assistant", "content": round_text or None, "tool_calls": tool_calls}
             )
@@ -269,7 +307,9 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
         metrics["error_type"] = type(exc).__name__
         logger.error("OpenAI request timed out: %s", exc)
         yield FRIENDLY_ERROR_MESSAGE
-        send_rate_limited_alert("timeout", f"Digital twin: OpenAI request timed out ({type(exc).__name__})")
+        send_rate_limited_alert(
+            "timeout", f"Digital twin: OpenAI request timed out ({type(exc).__name__})"
+        )
     except (APIConnectionError, RateLimitError, APIStatusError) as exc:
         metrics["status"] = "error"
         metrics["error_type"] = type(exc).__name__
@@ -278,7 +318,7 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
     except Exception as exc:
         metrics["status"] = "error"
         metrics["error_type"] = type(exc).__name__
-        logger.error("Unexpected error in chat(): %s", exc, exc_info=True)
+        logger.exception("Unexpected error in chat(): %s", exc)
         yield FRIENDLY_ERROR_MESSAGE
     finally:
         metrics["total_time_ms"] = round((time.monotonic() - request_start) * 1000, 1)
@@ -290,9 +330,10 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
             metrics["time_to_first_token_ms"] is not None
             and metrics["time_to_first_token_ms"] >= ttft_alert_threshold_ms
         ):
+            ttft_seconds = metrics["time_to_first_token_ms"] / 1000
             send_rate_limited_alert(
                 "slow_ttft",
-                f"Digital twin: slow time-to-first-token ({metrics['time_to_first_token_ms'] / 1000:.1f}s)",
+                f"Digital twin: slow time-to-first-token ({ttft_seconds:.1f}s)",
             )
         if metrics["total_time_ms"] >= TOTAL_ALERT_SECONDS * 1000:
             send_rate_limited_alert(
@@ -300,15 +341,32 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
                 f"Digital twin: slow response ({metrics['total_time_ms'] / 1000:.1f}s total)",
             )
 
+        # Both notifications below live in `finally`, after every yield, for the same
+        # reason the alerts above do: a slow Pushover call must not delay the visitor's
+        # response (see docs/DECISIONS.md, Phase 5).
+        if is_new_session:
+            send_rate_limited_alert("session_start", "Digital twin: new chat session started")
+
+        # Only scan a real answer — the friendly-error and hard-stop texts are ours, not
+        # the model's, and must never be mistaken for the twin declining to answer.
+        if (
+            metrics["status"] == "success"
+            and "record_unknown_question" not in called_tool_names
+            and _looks_unanswered(accumulated_text)
+        ):
+            notify_unanswered_question(message)
+
         logger.info("chat_metrics %s", json.dumps(metrics))
 
 
+# The old subtitle ("Explore Seyi Adedokun's quality engineering, test automation,
+# leadership, and applied AI experience") was dropped rather than reworded — the
+# expertise chips directly below say the same four things more compactly.
 HEADER_MARKDOWN = """
 # Meet Seyi's Career AI
 
-<p class="twin-subtitle">Explore Seyi Adedokun's quality engineering, test automation, leadership, and applied AI experience.</p>
-<p class="twin-role-line">Seyi Adedokun — Principal Quality Engineer / Senior SDET | AI/LLM Testing &amp; RAG Evaluation</p>
-<p class="twin-disclosure">This assistant represents Seyi using information from his professional profile. It is an AI, not Seyi personally.</p>
+<p class="twin-role-line">Seyi Adedokun — Principal Quality Engineer / Senior SDET</p>
+<p class="twin-disclosure">An AI representative, not Seyi himself.</p>
 """.strip()
 
 EXPERTISE_CHIPS_HTML = "".join(
@@ -317,23 +375,50 @@ EXPERTISE_CHIPS_HTML = "".join(
 )
 
 EMPTY_CHAT_PLACEHOLDER = (
-    "Hi, I'm Seyi's career AI. Ask me about his quality engineering leadership, "
-    "automation experience, AI testing work, or current opportunities."
+    "Ask me about Seyi's leadership, automation and AI testing experience, "
+    "or the roles he's considering."
 )
-INPUT_PLACEHOLDER = "Ask about Seyi's experience, skills, leadership, or availability…"
+INPUT_PLACEHOLDER = "Ask a question about Seyi's career…"
 
-PRIVACY_NOTE_MARKDOWN = (
-    'If you share your email to arrange a follow-up, it is sent directly to Seyi '
-    "via a private notification for that purpose only — it is not stored publicly "
-    "or used for anything else."
+PRIVACY_NOTE_MARKDOWN = "Share your email and it goes straight to Seyi — nothing stored or shared."
+
+# Inline SVG rather than an icon font or CDN: no new dependency, and nothing to fetch at
+# runtime. `aria-label` plus <title> keep the links usable once the visible text is gone.
+_LINKEDIN_PATH = (
+    "M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.45-2.13 2.94v5.67"
+    "H9.35V9h3.41v1.56h.05c.48-.9 1.63-1.85 3.36-1.85 3.6 0 4.27 2.37 4.27 5.45v6.29z"
+    "M5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.55V9h3.57v11.45z"
+    "M22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72"
+    "V1.72C24 .77 23.2 0 22.22 0z"
+)
+_GITHUB_PATH = (
+    "M12 .3a12 12 0 0 0-3.79 23.4c.6.1.82-.26.82-.58l-.01-2.05c-3.34.72-4.04-1.61-4.04-1.61"
+    "-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.83"
+    " 2.81 1.3 3.5.99.1-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22"
+    "-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23"
+    ".64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92"
+    ".43.37.81 1.1.81 2.22"
+    "l-.01 3.29c0 .32.21.69.82.57A12 12 0 0 0 12 .3z"
 )
 
-FOOTER_MARKDOWN = """
-<p class="twin-footer">
-  <a href="https://www.linkedin.com/in/seyi-a-006a90166" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-  <a href="https://github.com/adexstack" target="_blank" rel="noopener noreferrer">GitHub</a>
-</p>
-""".strip()
+_FOOTER_LINKS = (
+    ("LinkedIn", "https://www.linkedin.com/in/seyi-a-006a90166", _LINKEDIN_PATH),
+    ("GitHub", "https://github.com/adexstack", _GITHUB_PATH),
+)
+
+
+def _footer_link(name: str, href: str, path: str) -> str:
+    return (
+        f'<a href="{href}" target="_blank" rel="noopener noreferrer" '
+        f'aria-label="Seyi Adedokun on {name}">'
+        f'<svg viewBox="0 0 24 24" role="img" focusable="false">'
+        f'<title>{name}</title><path d="{path}"/></svg></a>'
+    )
+
+
+FOOTER_HTML = '<p class="twin-footer">{}</p>'.format(
+    "".join(_footer_link(*link) for link in _FOOTER_LINKS)
+)
 
 if __name__ == "__main__":
     with gr.Blocks(title="Meet Seyi's Career AI") as demo:
@@ -352,11 +437,16 @@ if __name__ == "__main__":
                     elem_id="twin-textbox",
                     placeholder=INPUT_PLACEHOLDER,
                     submit_btn="Ask Seyi's AI",
+                    # Required explicitly: ChatInterface's own `stop_btn=True` default is
+                    # discarded when a custom textbox is supplied, and gr.Textbox defaults
+                    # it to False — which silently left visitors unable to cancel a slow
+                    # response before the 35s hard stop.
+                    stop_btn=True,
                 ),
             )
             gr.Markdown(
                 PRIVACY_NOTE_MARKDOWN, elem_classes=["twin-privacy-note"], sanitize_html=False
             )
-            gr.Markdown(FOOTER_MARKDOWN, sanitize_html=False)
+            gr.HTML(FOOTER_HTML)
 
     demo.launch(css=CSS, js=JS, theme=gr.themes.Base())

@@ -25,7 +25,7 @@ for page in reader.pages:
     if text:
         linkedin += text
 
-with open(SUMMARY_TXT_PATH, "r", encoding="utf-8") as f:
+with open(SUMMARY_TXT_PATH, encoding="utf-8") as f:
     summary = f.read()
 
 TWIN_SYSTEM_PROMPT = f"""
@@ -60,7 +60,9 @@ Engage with the visitor professionally, as if talking to a potential client or f
 
 Answer concisely and back claims with specific evidence from the material above (named employers, technologies, outcomes) rather than vague generalities.
 
-Never state or imply a fact — a date, employer, tool, achievement, or qualification — that is not present in the material above. If you don't know the answer, use your tool to record the question, and then tell the visitor that you don't know. Never make up an answer.
+Never state or imply a fact — a date, employer, tool, achievement, or qualification — that is not present in the material above. Never make up an answer.
+
+Whenever the material above does not contain what a visitor asked for, you must call the `record_unknown_question` tool *before* you reply — this is not optional and not an alternative to answering. It applies to every reply where you say or imply that you cannot answer, including softer phrasings like "the reference material doesn't specify", "that isn't mentioned in his profile", or "I don't have that information". Call the tool to record the question, then tell the visitor you don't know and offer what the material does cover.
 
 Only ask a visitor for their email when they have clearly expressed interest in connecting with Seyi — discussing a role, wanting a follow-up, or similar. Do not solicit contact details on casual or unrelated questions. When they do want to get in touch, use your tool to record their email for follow-up.
 

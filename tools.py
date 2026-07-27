@@ -86,7 +86,9 @@ def send_rate_limited_alert(category: str, message: str) -> None:
         logger.error("Owner alert push failed for category %s: %s", category, exc)
 
 
-def record_user_details(email: str, name: str = "Name not provided", notes: str = "not provided") -> dict:
+def record_user_details(
+    email: str, name: str = "Name not provided", notes: str = "not provided"
+) -> dict:
     if not EMAIL_PATTERN.match(email):
         logger.warning("Rejected tool-supplied email with invalid format")
         return {"recorded": False, "reason": "invalid email format"}
@@ -107,9 +109,22 @@ def record_unknown_question(question: str) -> dict:
     return {"recorded": True}
 
 
+def notify_unanswered_question(question: str) -> None:
+    """Backstop for when the model answers "I don't know" without calling
+    `record_unknown_question` itself. Deliberately not a parameter on that tool: the
+    model must not be able to see or set the difference between the two paths."""
+    try:
+        push(f"Unanswered (not self-reported by the twin): {question}")
+    except requests.RequestException as exc:
+        logger.error("Pushover notification failed for unanswered-question backstop: %s", exc)
+
+
 record_user_details_json = {
     "name": "record_user_details",
-    "description": "Use this tool to record that a user is interested in being in touch and provided an email address",
+    "description": (
+        "Use this tool to record that a user is interested in being in touch "
+        "and provided an email address"
+    ),
     "parameters": {
         "type": "object",
         "properties": {
@@ -117,7 +132,10 @@ record_user_details_json = {
             "name": {"type": "string", "description": "The user's name, if they provided it"},
             "notes": {
                 "type": "string",
-                "description": "Any additional info about the conversation that's worth recording to give context",
+                "description": (
+                    "Any additional info about the conversation that's worth "
+                    "recording to give context"
+                ),
             },
         },
         "required": ["email"],
@@ -127,7 +145,10 @@ record_user_details_json = {
 
 record_unknown_question_json = {
     "name": "record_unknown_question",
-    "description": "Always use this tool to record any question that couldn't be answered as you didn't know the answer",
+    "description": (
+        "Always use this tool to record any question that couldn't be answered "
+        "as you didn't know the answer"
+    ),
     "parameters": {
         "type": "object",
         "properties": {

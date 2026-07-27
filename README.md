@@ -110,6 +110,13 @@ cold-start requests so a slow boot doesn't strand the visitor early.
 - Owner Pushover alerts fire on: time-to-first-token > 10s (+15s cold-start grace),
   total response time > 30s, or a timeout — rate-limited to one push per category
   per 60-second window, with suppressed-count folded into the next push.
+- The start of each visitor session (first message, i.e. empty history) also pushes,
+  through the same rate limiter — clearing the chat or reloading the page starts a
+  new session by this definition.
+- Questions the twin can't answer push twice over: the model is instructed to call
+  `record_unknown_question`, and `app.py` additionally scans the finished answer for
+  "I don't know" phrasings and pushes if the tool was never called. The two paths are
+  mutually exclusive, so a single unanswered question produces a single push.
 
 ## Privacy and data handling
 

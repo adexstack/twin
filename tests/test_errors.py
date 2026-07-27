@@ -64,9 +64,7 @@ def test_error_mid_stream_still_yields_friendly_message(monkeypatch):
 
     class ExplodingStream(FakeStream):
         def __iter__(self):
-            request = httpx.Request(
-                "POST", "https://api.openai.com/v1/chat/completions"
-            )
+            request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
             raise APITimeoutError(request=request)
 
     monkeypatch.setattr(

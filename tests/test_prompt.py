@@ -9,6 +9,15 @@ def test_prompt_instructs_recording_unknown_questions_instead_of_guessing():
     assert "record the question" in prompt
 
 
+def test_prompt_makes_the_unknown_question_tool_call_mandatory():
+    """Phase 9: the model was answering "the reference material doesn't specify"
+    without calling the tool, so the owner never heard about the gap."""
+    prompt = context.TWIN_SYSTEM_PROMPT.lower()
+    assert "record_unknown_question" in prompt
+    assert "before* you reply" in prompt or "before you reply" in prompt
+    assert "this is not optional" in prompt
+
+
 def test_prompt_discloses_ai_nature():
     prompt = context.TWIN_SYSTEM_PROMPT.lower()
     assert "you are an ai" in prompt

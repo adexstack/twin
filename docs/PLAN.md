@@ -218,18 +218,16 @@ document subtree. Fragile across Gradio releases; can restyle dialog and accessi
 - [ ] Respect `prefers-reduced-motion` (rule written and scoped; not runtime-verified —
       unticked on adversarial review since it was checked off despite its own note
       admitting it was never actually exercised)
-- [ ] Keep clear / retry / copy / stop controls visually distinct (clear/retry/copy confirmed
-      live; the stop button does not currently exist — see "stop button is missing" below)
-- [ ] Add a visible stop button for streamed generation — **confirmed broken, not just
-      unverified.** `gr.ChatInterface`'s own `stop_btn=True` default is silently discarded
-      because `app.py` passes a custom `textbox=gr.Textbox(...)` without `stop_btn=True` on
-      it; `gr.Textbox`'s own `stop_btn` default is `False`. Reproduced live: with a
-      deliberately slow generator, the input-row button stays `class="submit-button"`
-      (gold) for the full duration of a stream and never becomes `.stop-button`; setting
-      `stop_btn=True` on the same Textbox immediately fixes it. This is a regression from
-      pre-Phase-6 behavior (the old code passed no custom `textbox=`, so ChatInterface's
-      `stop_btn=True` default applied) — visitors currently have no client-side way to
-      cancel a slow response before the Phase 5 hard stop (35s, +15s on cold start).
+- [x] Keep clear / retry / copy / stop controls visually distinct — clear/retry/copy were
+      confirmed live during Phase 6; the stop button was fixed in Phase 9 (below) and
+      confirmed live as a red outline (`#d64545`, sharp corners) against the gold-filled
+      submit pill — unmistakably distinct.
+- [x] Add a visible stop button for streamed generation — **fixed in Phase 9.** The cause
+      was as diagnosed: `gr.ChatInterface`'s own `stop_btn=True` default is silently
+      discarded when `app.py` passes a custom `textbox=gr.Textbox(...)`, and `gr.Textbox`
+      defaults `stop_btn` to `False`. Adding `stop_btn=True` to that Textbox fixes it.
+      Verified live against a deliberately slow generator: the input-row button becomes
+      `class="stop-button"` mid-stream and reverts to `submit-button` when the stream ends.
 
 **Verify**
 - [ ] Keyboard-only pass: tab through everything, focus always visible — the browser
@@ -247,10 +245,13 @@ document subtree. Fragile across Gradio releases; can restyle dialog and accessi
 - [ ] OS "reduce motion" on — animations suppressed — could not be forced from this
       sandbox (no access to `Emulation.setEmulatedMedia`); the CSS rule was written and
       code-reviewed but never fired.
-- [ ] Stop button actually halts a stream mid-response — model responses in testing
-      completed faster than the automation round-trip could catch a screenshot mid-stream,
-      so this was never observed live. The `.stop-button` class the CSS targets was
-      confirmed to exist in the installed Gradio 6.20.0 build's compiled templates.
+- [x] Stop button actually halts a stream mid-response — verified in Phase 9. The earlier
+      obstacle (real model responses finishing faster than the automation round-trip)
+      was solved by booting the real app with only `chat()` swapped for a 1-word-per-second
+      generator. Mid-stream the button carried `class="stop-button"`; clicking it froze the
+      assistant text at 172 characters and it stayed at 172 over the following 3.5s, during
+      which the generator would have emitted several more words. The button then reverted
+      to `submit-button`.
 
 Two unrelated bugs found and fixed during this phase's verification:
 - The original CSS's `.chatbot` selectors matched nothing in the installed Gradio 6.20.0
@@ -418,3 +419,125 @@ the profile are settled. Do it properly — this is what stops the twin guessing
 - [x] Casual question → no unsolicited contact-details request — asked "What's Seyi's
       testing background?" live: answered fully in the third person, no email/contact
       request anywhere in the reply.
+
+## Phase 9 — UI Improvements
+
+- [ ] Fix the landing page too cluttered with text and links. Make it clean and simple.
+- [ ] Fix the landing page to have a clear call to action for users to ask questions
+- [ ] The chat window is not easily distinguishable from the landing page. Make the text "ASK SEYI'S AI" be in a chat bubble.
+- [ ] Improve all the texts below to be more concise, optimised, visually appealing, better colour contrast and clear and remove any unnecessary words or phrases.
+"Meet Seyi's Career AI
+Explore Seyi Adedokun's quality engineering, test automation, leadership, and applied AI experience.
+
+Seyi Adedokun — Principal Quality Engineer / Senior SDET | AI/LLM Testing & RAG Evaluation
+
+This assistant represents Seyi using information from his professional profile. It is an AI, not Seyi personally.
+
+'Quality Engineering' 'Automation' 'AI Evaluation' 'Test Leadership'"
+
+- [ ] Use Linkedin and Github symbols for the links in the footer instead of text. Make them more visually appealing.
+- [ ] Send push notification for any question that you cannot answer. e.g when you reply with "The reference material doesn’t specify...."
+- [ ] Send push notification to track every session initiated by a user. Do not send for every message, just the first message in a session so I can track the number of sessions initiated by users.
+- [ ] Remove this wordings and section as it is too verbose.
+  " If you share your email to arrange a follow-up, it is sent directly to Seyi via a private notification for that purpose only — it is not stored publicly or used for anything else."
+- [ ] Remove these placeholders:
+"How can I arrange a conversation with Seyi?"
+"How does Seyi evaluate RAG systems and AI agents?"
+"Summarise Seyi's suitability for a Lead QA role."
+- [ ] Add to placeholder's question "What is Seyi's experience with Agentic and Generative AI Testing?"
+
+**Verify**
+- UI is visually appealing, clear and concise
+- Placeholders are relevant and clear
+- Push notifications are sent for unanswered questions and for every session initiated by a user
+
+---
+
+## Phase 9 — UI improvements + notification coverage
+
+Authored in a scaffold copy of this file and transcribed here, with three amendments
+agreed with the project owner during planning (see the notes under each task).
+
+**Tasks**
+- [x] Declutter the landing page — four text blocks above the chat (h1, subtitle, role
+      line, disclosure) collapsed to three. The subtitle was deleted rather than
+      reworded: the expertise chips directly below already state the same four things.
+- [x] Clear call to action — the chat's empty-state placeholder now opens with a direct
+      invitation, and the submit button reads "Ask Seyi's AI" in sentence case rather
+      than the previous shouting uppercase.
+- [x] Make the chat window distinguishable from the landing page — "ASK SEYI'S AI" was
+      the *submit button label*, not a heading. Per the owner's decision, the button is
+      now a rounded chat-bubble pill with a tail; `#twin-chatbot` additionally takes the
+      stronger border colour so the chat reads as its own surface.
+- [x] Improve the header/disclosure copy — condensed to ~18 words from ~60. Every
+      remaining word traces to `summary.txt:1-2`; no new career claim was introduced.
+- [x] Better colour contrast — this turned up two real AA failures, now fixed:
+      gold links on the light-mode background were **1.81:1** (now 5.93:1 via a
+      light-mode-only `--twin-link`), and white on the blue user bubble was **3.06:1**
+      (now 5.60:1 via a new `--twin-blue-bubble`). Muted text raised in both themes.
+      All 14 text/background pairs now clear 4.5:1; worst is 5.60:1.
+- [x] LinkedIn and GitHub icons in the footer instead of text — inline SVG via `gr.HTML`
+      (no icon library, nothing fetched at runtime), each with `aria-label` and `<title>`.
+- [x] Push notification for questions the twin cannot answer — the `record_unknown_question`
+      tool already existed; the gap was the model skipping it. Fixed both ways: the system
+      prompt now makes the call mandatory before any "I don't know" reply, and `app.py`
+      scans the finished answer for "I don't know" phrasings and pushes if the tool never
+      fired. Guarded so the two paths cannot double-push.
+- [x] Push notification per session — fires on the first message of a session (empty
+      history). Amended from the literal task per the owner's decision: routed through
+      the existing leaky-bucket limiter so a traffic spike collapses to one push, with
+      the suppressed count preserving the session tally.
+- [x] Shorten the verbose privacy wording — **amended, not removed.** Deleting the
+      section outright conflicts with `CLAUDE.md`'s hard rule that a privacy notice stays
+      visible wherever contact details are captured. The owner chose to condense it to a
+      single line and drop the surrounding box.
+- [x] Remove the three named example prompts
+- [x] Add "What is Seyi's experience with Agentic and Generative AI Testing?"
+
+**Verify**
+- [x] `uv run pytest -q` green — 37 passed (was 22; 11 added this phase). Also passes
+      standalone and with collection order reversed.
+- [x] UI is visually appealing, clear and concise — screenshotted in both themes via
+      `?__theme=dark` / `?__theme=light`. Header confirmed as exactly three blocks, the
+      submit button renders as a gold pill with a visible tail, chat panel reads as a
+      distinct surface.
+- [x] Placeholders are relevant and clear — the four expected example prompts render and
+      none of the three removed ones appear (asserted live in the DOM and in
+      `tests/test_styles.py`).
+- [x] Footer shows LinkedIn and GitHub icons with working `aria-label`s, 20x20, at
+      6.22:1 (light) and 7.95:1 (dark) contrast.
+- [x] Push notifications for unanswered questions and per session — verified live against
+      the real model with `tools.push` recorded rather than sent. A new session asking an
+      unanswerable question produced exactly one session alert and exactly one
+      unknown-question push (the model called the tool; the backstop correctly suppressed
+      even though the answer text matched its phrase list). A follow-on answerable turn in
+      the same session produced zero pushes. The backstop's own firing path was forced by
+      stripping the tool from the model's options — it pushed, as designed.
+- [x] No horizontal overflow, and the new bubble tail is not clipped — measured 10px of
+      headroom below the tail before the nearest `overflow: hidden` ancestor.
+
+**Follow-on work requested after the phase landed**
+- [x] Fix the Phase 6 stop button — one keyword (`stop_btn=True`) on the custom
+      `gr.Textbox` in `app.py`. Verified live; the Phase 6 boxes above are now ticked.
+- [x] Add `ruff` as a dev dependency (`uv add --dev ruff`) — `CLAUDE.md` documented
+      `uv run ruff check .` but ruff was never installed, so the command had never run.
+      Adding it exposed that the project had **no ruff config at all**, meaning lint
+      results depended on whatever ambient config a given machine had. Added an explicit
+      `[tool.ruff]` block to `pyproject.toml` (select `E,F,I,UP,B,SIM,G`; line-length 100)
+      so the result is reproducible, with justified per-file ignores for the two files
+      that deliberately run code before their imports and the two that are mostly long
+      string literals. `uv run ruff check .` and `uv run ruff format --check .` are both
+      clean, and all 37 tests still pass after the reformat.
+
+**Not verified — left unticked deliberately**
+- [ ] Real narrow-viewport (mobile) rendering — `window.innerWidth` stayed pinned at
+      1413px in this sandbox no matter what the window was resized to, so the
+      `max-width: 640px` media query never engaged. Substituted by constraining
+      `.gradio-container` to 606px and measuring: nothing overflowed and the submit
+      button still fit. That tests the layout, not the media query. Phase 6 hit the
+      same sandbox limitation.
+- [ ] Keyboard focus ring on the new pill button — programmatic `.focus()` did not
+      match `:focus-visible` for buttons in this sandbox, so the blue focus ring on the
+      gold-filled bubble was never observed. The rule is written and scoped (and carries
+      a matching 20px radius so the ring follows the pill), but it was not exercised.
+
