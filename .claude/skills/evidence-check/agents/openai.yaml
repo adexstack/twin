@@ -1,0 +1,4 @@
+interface:
+  display_name: "Evidence Check"
+  short_description: "Check that claims are supported by project evidence"
+  default_prompt: "Use the evidence-check skill to audit the stated result against repository evidence."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Verify Phase"
+  short_description: "Verify a completed project phase with evidence"
+  default_prompt: "Use the verify-phase skill to validate the current implementation phase."

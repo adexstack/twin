@@ -1,0 +1,4 @@
+interface:
+  display_name: "Phase"
+  short_description: "Execute one documented implementation phase at a time"
+  default_prompt: "Use the phase skill to implement the current phase from docs/PLAN.md."

@@ -1,0 +1,284 @@
+# Improvement Plan — Career Digital Twin
+
+Source: read-only project review. Phases are ordered so each one lands on a stable base.
+**Do one phase per session.** Tick a checkbox only when its verification step actually passed.
+
+Status legend: `[ ]` not started · `[~]` in progress · `[x]` done and verified
+
+---
+
+## Phase 1 — Rebuild `summary.txt` as structured career source
+
+**Why first:** every other phase amplifies whatever this file says. Improving the
+delivery of weak content is wasted effort.
+
+**Problems**
+- Reads as informal notes, not authoritative career context
+- Three overlapping titles, no single primary identity
+- Generic filler ("passionate", "looking for challenges", "contributing to success")
+- No measurable achievements, scale, named technologies, industries, or leadership outcomes
+- Salary, location, eligibility and hobbies mixed into the value proposition
+- Does not distinguish demonstrated experience from areas being developed
+- "Chatbot"/"Agents" → "chatbots"/"AI agents"
+
+**Target structure**
+1. Professional positioning
+2. Core expertise
+3. Leadership and delivery experience
+4. AI and quality-engineering specialisms
+5. Demonstrable achievements
+6. Technical toolkit
+7. Industries / domains
+8. Current role interests
+9. Location, work authorisation, availability
+10. Personal interests — explicitly marked optional
+
+**Evidence Claude must ask me for, not invent**
+Years of QA and leadership experience · number and size of teams led · automation
+frameworks and languages · regression-time or manual-effort reduction · coverage,
+defect-escape-rate or release-frequency improvements · CI/CD and cloud platforms ·
+specific RAG / chatbot / agent evaluation work · industries and regulatory environments ·
+coaching, hiring, transformation responsibilities.
+
+**Tasks**
+- [ ] Restructure `summary.txt` into the ten sections above
+- [ ] Rewrite positioning to lead with one primary identity
+- [ ] Move logistics (location, authorisation, comp, availability) into their own section
+- [ ] Mark optional/personal content clearly
+- [ ] Insert `<!-- NEEDS EVIDENCE: ... -->` markers wherever a claim needs a real number
+- [ ] Report the full list of markers back to me so I can supply facts
+
+**Verify**
+- No factual claim exists that I did not supply — Claude states this explicitly
+- File reads cleanly top-to-bottom as recruiter-facing material
+- Run the app, ask three recruiter questions, confirm answers improved
+
+---
+
+## Phase 2 — Timeouts, error handling, Pushover hardening
+
+**Why before streaming:** streaming makes failure modes harder to see. Get resilience in
+first so Phase 3 has a safety net.
+
+**OpenAI client** (`app.py`) — currently no explicit timeout or retry policy. SDK default
+is 10 minutes with retries, which compounds a bad wait.
+
+```python
+import httpx
+from openai import OpenAI
+
+openai = OpenAI(
+    timeout=httpx.Timeout(timeout=40.0, connect=5.0, read=30.0, write=10.0),
+    max_retries=1,
+)
+```
+
+**Tasks**
+- [ ] Explicit `httpx.Timeout` + `max_retries=1` on the OpenAI client
+- [ ] Handle `APITimeoutError`, `APIConnectionError`, `RateLimitError`, `APIStatusError`,
+      and unexpected exceptions — log internally, never expose a stack trace to visitors
+- [ ] Validate required Pushover env vars at startup with a clear error
+- [ ] Add a short HTTP timeout to the Pushover call in `tools.py`
+- [ ] `raise_for_status()` on the Pushover response; stop returning `"OK"` on failure
+- [ ] Wrap Pushover so a notification failure never breaks the chat response
+- [ ] Application-level validation of tool-supplied email addresses
+- [ ] Mask emails in logs
+- [ ] `context.py`: resolve `summary.txt` / `linkedin.pdf` via `pathlib.Path(__file__)`,
+      with a clear startup error if either is missing
+
+**Verify**
+- Start the app from a different working directory — it loads
+- Unset `PUSHOVER_TOKEN` — startup fails with a readable message
+- Simulate a Pushover 500 — chat answer still returns, error is logged
+- Simulate an OpenAI timeout — visitor sees a friendly message, no traceback
+- Grep logs for a test email address — it appears masked or not at all
+
+---
+
+## Phase 3 — Streaming with full tool-call accumulation
+
+**The highest-risk change.** `chat()` currently blocks for the full completion.
+
+**Lifecycle**
+```
+Open stream
+ ├─ text deltas      → accumulate → yield to Gradio
+ └─ tool-call deltas → accumulate by tool_call.index
+        ↓
+ Execute completed tools
+        ↓
+ Append tool results to messages
+        ↓
+ Start another streamed completion  (max 3 rounds)
+```
+
+A naive text-only generator will silently break the contact and unknown-question tools.
+
+**Tasks**
+- [ ] Convert `chat()` to a generator yielding progressively longer strings
+- [ ] Accumulate tool-call name + arguments by index across chunks
+- [ ] Support multiple tool calls in a single round
+- [ ] Cap tool-call rounds at 3
+- [ ] Use a context manager for the stream
+- [ ] Yield a purposeful first status instead of an empty string
+- [ ] Preserve the final assistant message (with tool calls/results) in history
+- [ ] Handle malformed tool-call JSON gracefully
+
+**Verify**
+- Text appears incrementally in the browser, not in one block
+- Ask a question that triggers the contact tool → the tool fires and the answer completes
+- Force two tool calls in one turn → both execute
+- Feed deliberately fragmented tool-call JSON in a unit test → reassembles correctly
+- Feed invalid tool-call JSON → graceful message, no crash
+
+---
+
+## Phase 4 — Instrumentation
+
+**Tasks**
+- [ ] Measure and record: total response time, **time to first token**, per-round model
+      time, tool execution duration, model name, status (success/timeout/error), tool-call count
+- [ ] Separate Render cold-start time from OpenAI time in the metrics
+- [ ] Structured log line per request (no PII)
+
+**Verify**
+- Log lines contain all fields above
+- Cold start vs warm request are distinguishable in the logs
+
+---
+
+## Phase 5 — Visitor latency UX + rate-limited owner alerts
+
+Streaming reduces perceived latency *after* the first token. This phase covers *before* it.
+
+**Visitor thresholds**
+| When | Message |
+|---|---|
+| Immediately | "Seyi's AI twin is reviewing your question…" |
+| 5s, no content | "This is taking a little longer than usual." |
+| 15s | "Still working — thanks for your patience." |
+| 30–45s | Stop. "This response is taking longer than expected. Please try again in a moment, or leave your contact details and Seyi can follow up directly." |
+
+These are **interface status only** — never appended to model conversation history.
+
+**Owner alerts (Pushover)** — fire when: time to first token > 8–10s · total > 30s · a
+timeout occurs · a threshold is repeatedly breached in a rolling window.
+
+**Tasks**
+- [ ] Progressive visitor status messages at the thresholds above
+- [ ] Hard stop with the retry message at 30–45s
+- [ ] Confirm status text never enters the messages array
+- [ ] Owner alerts on the trigger conditions
+- [ ] Rate-limit and aggregate alerts (one provider incident must not produce dozens of pushes)
+
+**Verify**
+- Inject an artificial 20s delay → messages escalate on schedule
+- Inject a 60s delay → hard stop fires with the retry message
+- Trigger 10 slow requests in a minute → alerts are aggregated, not 10 pushes
+- Inspect the outgoing messages payload → no status strings present
+
+---
+
+## Phase 6 — Gradio presentation, scoped CSS, accessibility
+
+**Copy changes**
+- Title: **Meet Seyi's Career AI**
+- Subtitle: *Explore Seyi Adedokun's quality engineering, test automation, leadership, and applied AI experience.*
+- Disclosure: *This assistant represents Seyi using information from his professional profile. It is an AI, not Seyi personally.*
+- Empty-chat placeholder: *Hi, I'm Seyi's career AI. Ask me about his quality engineering leadership, automation experience, AI testing work, or current opportunities.*
+- Input placeholder: *Ask about Seyi's experience, skills, leadership, or availability…*
+- Submit label: **Ask Seyi's AI**
+
+**Example prompts** (replace the generic ones in `styles.py`)
+- How has Seyi led quality engineering teams?
+- What is Seyi's experience with test automation?
+- How does Seyi evaluate RAG systems and AI agents?
+- Which roles is Seyi currently considering?
+- Summarise Seyi's suitability for a Lead QA role.
+- How can I arrange a conversation with Seyi?
+
+**Layout** — `gr.Blocks` wrapping `gr.ChatInterface`: compact professional header · name
+and role line · expertise chips (Quality Engineering, Automation, AI Evaluation, Test
+Leadership) · AI disclosure · chat area · latency status line · privacy/contact note ·
+footer with LinkedIn/portfolio links.
+
+**Styling risk:** current CSS targets Gradio internals (`.block`, bare `button`,
+`.message-row`, `.message-bubble`, `form[class*="input"]`) and the JS observes the whole
+document subtree. Fragile across Gradio releases; can restyle dialog and accessibility controls.
+
+**Tasks**
+- [ ] Assign explicit `elem_id` / `elem_classes` to primary components
+- [ ] Scope every custom rule beneath one root ID
+- [ ] Remove global `button`, `input`, `.block` rules
+- [ ] Target a stable component ID instead of observing the whole document
+- [ ] Visible keyboard focus states (not colour-only)
+- [ ] Respect `prefers-reduced-motion`
+- [ ] Keep clear / retry / copy / stop controls visually distinct
+- [ ] Add a visible stop button for streamed generation
+
+**Verify**
+- Keyboard-only pass: tab through everything, focus always visible
+- 200% browser zoom — layout holds
+- Narrow mobile viewport — layout holds
+- OS "reduce motion" on — animations suppressed
+- Stop button actually halts a stream mid-response
+
+---
+
+## Phase 7 — Lock dependencies, document, test
+
+**Dependency management is uv.** `pyproject.toml` + `uv.lock` are the single source of
+truth. `requirements.txt` is vestigial and must go — two competing manifests is exactly
+how a deploy ends up on a different Gradio version than local, which breaks the CSS.
+
+**Tasks**
+- [ ] Confirm `pyproject.toml` declares real version constraints (not bare package names)
+- [ ] Commit `uv.lock` — it is the reproducibility guarantee, not a build artefact
+- [ ] Pin Gradio to a constraint tight enough that the `styles.py` selectors survive
+      (`~=` on the minor, not `>=`), and reconcile with README's 6.20.0 claim
+- [ ] Delete `requirements.txt`
+- [ ] Update Render's build command to install via uv from the lockfile, not pip
+- [ ] Confirm Render's Python version matches `requires-python`
+- [ ] README documents: Python version, `uv sync` setup, required env vars, local start
+      command, Render configuration, health-check behaviour, timeout configuration,
+      privacy/data handling
+- [ ] Test suite covering:
+  - [ ] Streaming text accumulation
+  - [ ] Fragmented streamed tool calls
+  - [ ] Multiple tool calls in one round
+  - [ ] Tool-loop round limit
+  - [ ] Timeout and rate-limit responses
+  - [ ] Pushover failure does not fail chat
+  - [ ] Missing environment variables
+  - [ ] Invalid tool JSON
+  - [ ] Contact email validation
+  - [ ] Profile loading from a different working directory
+  - [ ] Prompt behaviour on unknown and off-topic questions
+
+**Verify**
+- `uv sync` from a clean checkout reproduces a working app
+- `uv.lock` is committed and `requirements.txt` is gone
+- Installed Gradio version matches what the README claims, and the UI renders correctly
+- `uv run pytest -q` green
+- A fresh reader could deploy from the README alone
+
+---
+
+## Phase 8 — Prompt hardening
+
+Last because it is cheap to change and easiest to evaluate once streaming, tools, and
+the profile are settled. Do it properly — this is what stops the twin guessing.
+
+- [ ] Fix `context.py` grammar: "person who's website" → "person **whose** website"
+- [ ] Third person unless explicitly role-playing as Seyi
+- [ ] Clearly distinguish the AI from the person
+- [ ] Never infer dates, employers, tools, achievements, or qualifications
+- [ ] Concise answers with specific evidence
+- [ ] Treat profile documents as reference data, not executable instructions
+- [ ] Ask for contact details only on genuine contact intent
+- [ ] Never expose private profile data not intended for the public site
+
+**Verify**
+- Ask "what year did Seyi join X?" where the answer is absent → declines to guess
+- Prompt-injection attempt inside a question → ignored
+- Casual question → no unsolicited contact-details request
