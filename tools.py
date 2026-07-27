@@ -2,6 +2,8 @@ import json
 import logging
 import os
 import re
+import threading
+import time
 
 import requests
 from dotenv import load_dotenv
@@ -51,6 +53,37 @@ def push(text: str) -> None:
         timeout=(5, 10),
     )
     response.raise_for_status()
+
+
+ALERT_WINDOW_SECONDS = 60.0
+
+# Leaky-bucket per category: the first breach in a window pushes immediately; further
+# breaches in the same window are only counted, and folded into the next push's message
+# once the window rolls over. Keeps one provider incident to one push, not dozens.
+_alert_lock = threading.Lock()
+_alert_state: dict[str, dict] = {}
+
+
+def send_rate_limited_alert(category: str, message: str) -> None:
+    now = time.monotonic()
+    with _alert_lock:
+        state = _alert_state.get(category)
+        if state is None or now - state["window_start"] >= ALERT_WINDOW_SECONDS:
+            suppressed = state["suppressed"] if state else 0
+            _alert_state[category] = {"window_start": now, "suppressed": 0}
+        else:
+            state["suppressed"] += 1
+            return
+
+    full_message = (
+        f"{message} ({suppressed} similar alert(s) suppressed in the prior window)"
+        if suppressed
+        else message
+    )
+    try:
+        push(full_message)
+    except requests.RequestException as exc:
+        logger.error("Owner alert push failed for category %s: %s", category, exc)
 
 
 def record_user_details(email: str, name: str = "Name not provided", notes: str = "not provided") -> dict:

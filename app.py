@@ -6,6 +6,8 @@ PROCESS_START_TIME = time.monotonic()
 
 import json
 import logging
+import queue
+import threading
 import uuid
 from dataclasses import dataclass, field
 from typing import Iterator
@@ -20,7 +22,7 @@ from openai import (
 )
 
 from context import TWIN_SYSTEM_PROMPT
-from tools import tools, handle_tool_calls
+from tools import tools, handle_tool_calls, send_rate_limited_alert
 from styles import CSS, JS, EXAMPLES
 from dotenv import load_dotenv
 import gradio as gr
@@ -32,10 +34,28 @@ logger = logging.getLogger(__name__)
 
 MODEL_NAME = "gpt-5.4-mini"
 MAX_TOOL_ROUNDS = 3
-THINKING_STATUS = "Thinking…"
+THINKING_STATUS = "Seyi's AI twin is reviewing your question…"
+
+# (seconds since request start, message) — only fires while no content has been yielded
+# yet; once real tokens start streaming, perceived latency is already solved.
+STATUS_ESCALATIONS = [
+    (5.0, "This is taking a little longer than usual."),
+    (15.0, "Still working — thanks for your patience."),
+]
+HARD_STOP_SECONDS = 35.0
+# Render cold starts add real latency before the model even begins; relax the
+# visitor-facing hard stop and the TTFT owner alert (not the total-response alert,
+# which already tolerates slow responses) so a cold start doesn't false-trigger either.
+COLD_START_GRACE_SECONDS = 15.0
+TTFT_ALERT_SECONDS = 10.0
+TOTAL_ALERT_SECONDS = 30.0
 
 FRIENDLY_ERROR_MESSAGE = (
     "Sorry, I'm having trouble responding right now. Please try again in a moment."
+)
+HARD_STOP_MESSAGE = (
+    "This response is taking longer than expected. Please try again in a moment, or "
+    "leave your contact details and Seyi can follow up directly."
 )
 
 openai = OpenAI(
@@ -82,6 +102,25 @@ def _finalize_tool_calls(buffers: dict[int, _ToolCallBuffer]) -> list[dict]:
     ]
 
 
+def _pump_stream(stream_cm, chunk_queue: "queue.Queue", stop_event: threading.Event) -> None:
+    """Reads one round's stream on a background thread and relays it through a queue.
+
+    A plain `for chunk in stream` blocks on the socket read with no way to interrupt it
+    on a schedule — this lets the main generator poll with a timeout instead, so it can
+    yield visitor status updates (or hard-stop) even while the model stays silent.
+    """
+    try:
+        with stream_cm as stream:
+            chunk_queue.put(("stream", stream))
+            for chunk in stream:
+                if stop_event.is_set():
+                    break
+                chunk_queue.put(("chunk", chunk))
+            chunk_queue.put(("end", None))
+    except Exception as exc:  # relayed to chat()'s existing except clauses, not raised here
+        chunk_queue.put(("error", exc))
+
+
 def chat(message: str, history: list[dict]) -> Iterator[str]:
     global _served_first_request
     request_start = time.monotonic()
@@ -105,8 +144,14 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
         "round_times_ms": [],
         "tool_time_ms": 0.0,
         "tool_call_count": 0,
+        "status_escalations": [],
     }
     first_token_time = None
+
+    # Cold starts add real latency before the model even begins — relax the
+    # visitor-facing hard stop so a cold start doesn't strand the visitor early.
+    hard_stop_seconds = HARD_STOP_SECONDS + (COLD_START_GRACE_SECONDS if is_cold_start else 0.0)
+    escalation_stage = 0
 
     messages = system + history + [{"role": "user", "content": message}]
     yield THINKING_STATUS
@@ -117,28 +162,82 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
             tool_buffers: dict[int, _ToolCallBuffer] = {}
             round_text = ""
             finish_reason = None
-            with openai.chat.completions.create(
-                model=MODEL_NAME, messages=messages, tools=tools, stream=True
-            ) as stream:
-                for chunk in stream:
-                    if not chunk.choices:
-                        continue
-                    choice = chunk.choices[0]
-                    delta = choice.delta
-                    if delta.content:
-                        if first_token_time is None:
-                            first_token_time = time.monotonic()
-                            metrics["time_to_first_token_ms"] = round(
-                                (first_token_time - request_start) * 1000, 1
-                            )
-                        round_text += delta.content
-                        accumulated_text += delta.content
-                        yield accumulated_text
-                    if delta.tool_calls:
-                        _accumulate_tool_call_deltas(tool_buffers, delta.tool_calls)
-                    if choice.finish_reason:
-                        finish_reason = choice.finish_reason
 
+            stream_cm = openai.chat.completions.create(
+                model=MODEL_NAME, messages=messages, tools=tools, stream=True
+            )
+            chunk_queue: queue.Queue = queue.Queue()
+            stop_event = threading.Event()
+            worker = threading.Thread(
+                target=_pump_stream, args=(stream_cm, chunk_queue, stop_event), daemon=True
+            )
+            worker.start()
+            live_stream = None
+
+            while True:
+                elapsed = time.monotonic() - request_start
+
+                if not accumulated_text and elapsed >= hard_stop_seconds:
+                    stop_event.set()
+                    if live_stream is not None:
+                        try:
+                            live_stream.close()
+                        except Exception as exc:  # best-effort — a blocked socket read may not unblock immediately
+                            logger.debug("Best-effort stream close after hard stop failed: %s", exc)
+                    metrics["status"] = "hard_stop"
+                    yield HARD_STOP_MESSAGE
+                    return
+
+                if accumulated_text:
+                    poll_timeout = 60.0  # no more escalation needed once content is flowing
+                else:
+                    next_deadline = hard_stop_seconds
+                    if escalation_stage < len(STATUS_ESCALATIONS):
+                        next_deadline = min(next_deadline, STATUS_ESCALATIONS[escalation_stage][0])
+                    poll_timeout = max(0.05, next_deadline - elapsed)
+
+                try:
+                    kind, payload = chunk_queue.get(timeout=poll_timeout)
+                except queue.Empty:
+                    if not accumulated_text:
+                        elapsed = time.monotonic() - request_start
+                        while (
+                            escalation_stage < len(STATUS_ESCALATIONS)
+                            and elapsed >= STATUS_ESCALATIONS[escalation_stage][0]
+                        ):
+                            yield STATUS_ESCALATIONS[escalation_stage][1]
+                            metrics["status_escalations"].append(STATUS_ESCALATIONS[escalation_stage][0])
+                            escalation_stage += 1
+                    continue
+
+                if kind == "stream":
+                    live_stream = payload
+                    continue
+                if kind == "error":
+                    raise payload
+                if kind == "end":
+                    break
+
+                chunk = payload
+                if not chunk.choices:
+                    continue
+                choice = chunk.choices[0]
+                delta = choice.delta
+                if delta.content:
+                    if first_token_time is None:
+                        first_token_time = time.monotonic()
+                        metrics["time_to_first_token_ms"] = round(
+                            (first_token_time - request_start) * 1000, 1
+                        )
+                    round_text += delta.content
+                    accumulated_text += delta.content
+                    yield accumulated_text
+                if delta.tool_calls:
+                    _accumulate_tool_call_deltas(tool_buffers, delta.tool_calls)
+                if choice.finish_reason:
+                    finish_reason = choice.finish_reason
+
+            worker.join(timeout=1.0)
             metrics["round_times_ms"].append(round((time.monotonic() - round_start) * 1000, 1))
 
             if finish_reason != "tool_calls":
@@ -170,6 +269,7 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
         metrics["error_type"] = type(exc).__name__
         logger.error("OpenAI request timed out: %s", exc)
         yield FRIENDLY_ERROR_MESSAGE
+        send_rate_limited_alert("timeout", f"Digital twin: OpenAI request timed out ({type(exc).__name__})")
     except (APIConnectionError, RateLimitError, APIStatusError) as exc:
         metrics["status"] = "error"
         metrics["error_type"] = type(exc).__name__
@@ -182,6 +282,24 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
         yield FRIENDLY_ERROR_MESSAGE
     finally:
         metrics["total_time_ms"] = round((time.monotonic() - request_start) * 1000, 1)
+
+        ttft_alert_threshold_ms = (
+            TTFT_ALERT_SECONDS + (COLD_START_GRACE_SECONDS if is_cold_start else 0.0)
+        ) * 1000
+        if (
+            metrics["time_to_first_token_ms"] is not None
+            and metrics["time_to_first_token_ms"] >= ttft_alert_threshold_ms
+        ):
+            send_rate_limited_alert(
+                "slow_ttft",
+                f"Digital twin: slow time-to-first-token ({metrics['time_to_first_token_ms'] / 1000:.1f}s)",
+            )
+        if metrics["total_time_ms"] >= TOTAL_ALERT_SECONDS * 1000:
+            send_rate_limited_alert(
+                "slow_total",
+                f"Digital twin: slow response ({metrics['total_time_ms'] / 1000:.1f}s total)",
+            )
+
         logger.info("chat_metrics %s", json.dumps(metrics))
 
 

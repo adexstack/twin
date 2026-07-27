@@ -167,11 +167,11 @@ These are **interface status only** — never appended to model conversation his
 timeout occurs · a threshold is repeatedly breached in a rolling window.
 
 **Tasks**
-- [ ] Progressive visitor status messages at the thresholds above
+- [x] Progressive visitor status messages at the thresholds above
 - [ ] Hard stop with the retry message at 30–45s
-- [ ] Confirm status text never enters the messages array
-- [ ] Owner alerts on the trigger conditions
-- [ ] Rate-limit and aggregate alerts (one provider incident must not produce dozens of pushes)
+- [x] Confirm status text never enters the messages array
+- [x] Owner alerts on the trigger conditions
+- [x] Rate-limit and aggregate alerts (one provider incident must not produce dozens of pushes)
 
 **Verify**
 - Inject an artificial 20s delay → messages escalate on schedule
