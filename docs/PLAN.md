@@ -128,7 +128,8 @@ A naive text-only generator will silently break the contact and unknown-question
 - [x] Text appears incrementally in the browser, not in one block
 - [x] Ask a question that triggers the contact tool → the tool fires and the answer completes
 - [x] Force two tool calls in one turn → both execute
-- [ ] Feed deliberately fragmented tool-call JSON in a unit test → reassembles correctly
+- [x] Feed deliberately fragmented tool-call JSON in a unit test → reassembles correctly
+      (deferred from Phase 3; landed in Phase 7 as `tests/test_streaming.py::test_fragmented_tool_call_json_reassembles`)
 - [x] Feed invalid tool-call JSON → graceful message, no crash
 - [x] Empty-content final round never leaks `THINKING_STATUS` into history (found in adversarial review, fixed)
 
@@ -269,35 +270,125 @@ truth. `requirements.txt` is vestigial and must go — two competing manifests i
 how a deploy ends up on a different Gradio version than local, which breaks the CSS.
 
 **Tasks**
-- [ ] Confirm `pyproject.toml` declares real version constraints (not bare package names)
-- [ ] Commit `uv.lock` — it is the reproducibility guarantee, not a build artefact
-- [ ] Pin Gradio to a constraint tight enough that the `styles.py` selectors survive
-      (`~=` on the minor, not `>=`), and reconcile with README's 6.20.0 claim
-- [ ] Delete `requirements.txt`
-- [ ] Update Render's build command to install via uv from the lockfile, not pip
-- [ ] Confirm Render's Python version matches `requires-python`
-- [ ] README documents: Python version, `uv sync` setup, required env vars, local start
+- [x] Confirm `pyproject.toml` declares real version constraints (not bare package names)
+      — already true before this phase; every dependency already had a `>=,<` range.
+- [x] Commit `uv.lock` — it is the reproducibility guarantee, not a build artefact
+      — already tracked in git before this phase; still current after the gradio pin change.
+- [x] Pin Gradio to a constraint tight enough that the `styles.py` selectors survive
+      (`~=` on the minor, not `>=`) — changed to `gradio~=6.20.0`. The "reconcile with
+      README's 6.20.0 claim" half of this task was stale: the README this phase started
+      from made no version claim at all, so there was nothing to reconcile.
+- [x] Delete `requirements.txt` — already absent from the working tree and never
+      tracked in the current history; confirmed via `git log --all -- requirements.txt`
+      (two old commits touched it, it just isn't there now). No action needed.
+- [x] Update Render's build command to install via uv from the lockfile, not pip
+      — confirmed directly with the project owner: Render's dashboard build command is
+      already `curl -LsSf https://astral.sh/uv/install.sh | sh && source $HOME/.local/bin/env && uv sync --frozen`.
+      This is dashboard configuration outside the repo; documented in README, not editable by me.
+- [x] Confirm Render's Python version matches `requires-python` — confirmed with the
+      project owner: Render runs Python 3.12, which satisfies `>=3.11`.
+- [x] README documents: Python version, `uv sync` setup, required env vars, local start
       command, Render configuration, health-check behaviour, timeout configuration,
       privacy/data handling
-- [ ] Test suite covering:
-  - [ ] Streaming text accumulation
-  - [ ] Fragmented streamed tool calls
-  - [ ] Multiple tool calls in one round
-  - [ ] Tool-loop round limit
-  - [ ] Timeout and rate-limit responses
-  - [ ] Pushover failure does not fail chat
-  - [ ] Missing environment variables
-  - [ ] Invalid tool JSON
-  - [ ] Contact email validation
-  - [ ] Profile loading from a different working directory
-  - [ ] Prompt behaviour on unknown and off-topic questions
+- [x] Test suite covering:
+  - [x] Streaming text accumulation
+  - [x] Fragmented streamed tool calls
+  - [x] Multiple tool calls in one round
+  - [x] Tool-loop round limit
+  - [x] Timeout and rate-limit responses — all three tests in `test_errors.py` now pass
+        standalone. `test_error_mid_stream_still_yields_friendly_message` was found
+        order-dependent on adversarial review (see below) and fixed by explicitly
+        mocking `tools.push` instead of relying on a sibling test's side effect.
+  - [x] Pushover failure does not fail chat
+  - [x] Missing environment variables — re-ticked. `test_missing_openai_api_key_raises_at_import`
+        was order-dependent (see "New risks" below for the original finding); fixed by
+        importing `app`/`tools` at module level in `test_env.py` itself instead of inside
+        the test function body, so the first import of each happens during that file's
+        own collection with valid dummy env vars, not incidentally via another file.
+        Verified standalone (`uv run pytest tests/test_env.py` → 2 passed) and in the
+        full suite, run in both normal and reversed file order.
+  - [x] Invalid tool JSON
+  - [x] Contact email validation
+  - [x] Profile loading from a different working directory
+  - [ ] Prompt behaviour on unknown and off-topic questions — not automated. A live
+        model call in an automated test isn't appropriate here (cost, flakiness);
+        `tests/test_prompt.py` statically asserts the "never make up an answer, record
+        the question instead" instruction is present, but that's a proxy, not a
+        behavioral verification. Left unticked; verify manually against the running app.
 
 **Verify**
-- `uv sync` from a clean checkout reproduces a working app
-- `uv.lock` is committed and `requirements.txt` is gone
-- Installed Gradio version matches what the README claims, and the UI renders correctly
-- `uv run pytest -q` green
-- A fresh reader could deploy from the README alone
+- [x] `uv sync` from a clean checkout reproduces a working app — upgraded from an
+      assessment to an actual test on adversarial review: copied the working tree
+      (including this phase's uncommitted changes) into a fresh directory with no
+      `.venv`, ran `uv sync` (built a venv from scratch from `uv.lock` alone) and then
+      `uv run pytest -q` there — 22 passed, Gradio resolved to 6.20.0.
+- [~] `uv.lock` is committed and `requirements.txt` is gone — `requirements.txt`
+      confirmed absent. `uv.lock` is a tracked file (not gitignored, not a build
+      artefact) and that was already true before this phase, but **none of this
+      phase's changes — including this phase's edits to `uv.lock` itself — have
+      actually been committed yet** (confirmed via `git status`: everything from
+      Phase 7 is still working-tree-only). Every prior phase in this project ended
+      in its own commit (see recent git log: Phase 4/5/6 each landed as one commit),
+      so "committed" should mean that, not merely "trackable." Downgraded from `[x]`
+      to `[~]` — true once you commit, not true yet.
+- [x] Installed Gradio version matches what the README claims, and the UI renders
+      correctly — booted the app locally, confirmed HTTP 200 on `/` and
+      `window.gradio_config.version == "6.20.0"`, matching the `~=6.20.0` pin; the
+      Phase-6 header/disclosure content rendered in the returned HTML.
+- [x] `uv run pytest -q` green — 22 passed.
+- [x] A fresh reader could deploy from the README alone — my own assessment after
+      writing the Setup/Testing/Render-deployment/Timeout/Privacy sections; not
+      verified by an actual third-party reader.
+
+**Adversarial review, 2026-07-27 — new risks found in the test suite (report-only):**
+
+- **Fixed** — `tests/test_env.py::test_missing_openai_api_key_raises_at_import` passed
+  only in the full suite, and only because `tests/test_errors.py`/`tests/test_streaming.py`
+  each have a module-level `import app` that pytest executes during collection
+  *before any test body runs* — that's what left `app` successfully imported
+  (with a valid dummy key) for this test to safely re-import and then `reload()`.
+  Run the file alone (`uv run pytest tests/test_env.py`) and `import app` was the
+  *first-ever* import of `app` in the process, with `OPENAI_API_KEY` already
+  deleted — it raised immediately, outside the `pytest.raises(...)` block, failing
+  the test. Reproduced identically in a from-scratch `.venv`. Fixed by moving
+  `import app` (and `import tools`) to module level in `test_env.py`, matching the
+  existing shape of the Pushover-vars test — the first import of each module now
+  always happens during this file's own collection, before either test function's
+  body runs. Verified standalone, in the full suite, and with file collection order
+  reversed.
+- **Fixed** — `tests/test_errors.py::test_error_mid_stream_still_yields_friendly_message`
+  didn't mock `tools.push`, unlike its sibling `test_api_timeout_error_yields_friendly_message`.
+  It only passed in the full suite because that sibling test ran first and primed
+  `tools._alert_state["timeout"]` — a module-level global dict that isn't reset
+  between tests — into its leaky-bucket suppression branch, so this test's own
+  `send_rate_limited_alert("timeout", ...)` call returned before ever calling
+  `push()`. Run alone, that priming never happens: `push()` executed for real,
+  hit the real `requests.post` — and because `tools.py`'s `load_dotenv(override=True)`
+  loaded the developer's actual local `.env` (whose real PUSHOVER_TOKEN/PUSHOVER_USER
+  *overrode* `conftest.py`'s dummy `setdefault` values), it very nearly sent a real
+  Pushover push using real credentials, caught only by `conftest.py`'s
+  `block_real_network_calls` safety net. The real token/user values appeared in
+  plaintext in a pytest traceback during this review. Fixed two ways: (1) this test
+  now explicitly mocks `tools.push`, same as its sibling, so it no longer depends on
+  suppression state from another test; (2) root cause closed in `tests/conftest.py`
+  — `dotenv.load_dotenv` is now replaced with a no-op for the entire test session
+  (not just per-test via `monkeypatch`, which wouldn't cover module-level import-time
+  calls reliably) *before* the dummy env vars are set, and those are now set with
+  direct assignment rather than `setdefault`, so no real `.env` or pre-existing shell
+  env var can reach the test process at all, regardless of which test runs first or
+  what future tests get added. Verified: `PUSHOVER_TOKEN` stays `test-pushover-token`
+  even after `tools.py` runs its own `load_dotenv(override=True)`. The real credential
+  that briefly surfaced in terminal output was not transmitted anywhere and no real
+  network call was made, but rotating that Pushover token is still worth doing since
+  it appeared in plaintext locally.
+- **Fixed** — the README's "Privacy and data handling" section (and, on closer look
+  during the fix, the "Implementation" section as well — the same false claim
+  appeared twice) stated the system prompt already treats profile documents as
+  reference data rather than instructions. `context.py`'s `TWIN_SYSTEM_PROMPT`
+  contains no such instruction yet; that's Phase 8's unstarted task. Both places
+  reworded to accurately describe the current state and point at Phase 8, not to
+  implement the missing instruction (out of scope for this phase per the
+  one-phase-at-a-time rule).
 
 ---
 
