@@ -13,9 +13,8 @@ answer career-related questions from site visitors.
   rate-limited owner alerts.
 - `styles.py` — theme, custom CSS/JS, and example prompts.
 - `summary.txt` / `linkedin.pdf` — the twin's source material, injected into the
-  system prompt. Explicitly instructing the model to treat this content as
-  untrusted reference data rather than executable directives is scoped for
-  Phase 8 (prompt hardening) and not yet implemented.
+  system prompt, which explicitly instructs the model to treat this content as
+  untrusted reference data rather than executable directives.
 
 Responses stream token-by-token, with progressive "still working" status messages
 before the first token and a hard stop if the model never responds (see
@@ -120,6 +119,7 @@ cold-start requests so a slow boot doesn't strand the visitor early.
   the full address.
 - A privacy note is shown in the UI wherever contact details are captured.
 - `summary.txt` and `linkedin.pdf` are the only profile sources injected into the
-  model's context. The system prompt does not yet explicitly instruct the model
-  to treat them as untrusted data rather than instructions — that hardening is
-  scoped for Phase 8 and not yet implemented.
+  model's context. The system prompt explicitly instructs the model to treat them
+  as untrusted reference data rather than instructions, and not to repeat the
+  personal email address or exact home town found in the LinkedIn extract back to
+  visitors.
