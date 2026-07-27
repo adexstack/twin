@@ -1,0 +1,14 @@
+[project]
+name = "career-digital-twin"
+version = "0.1.0"
+description = "A Gradio career chatbot powered by OpenAI."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "gradio>=6.20.0,<7",
+    "openai>=2.0.0,<3",
+    "pypdf>=6.0.0,<7",
+    "python-dotenv>=1.0.0,<2",
+    "requests>=2.32.0,<3",
+]
+
