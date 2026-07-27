@@ -41,17 +41,17 @@ specific RAG / chatbot / agent evaluation work · industries and regulatory envi
 coaching, hiring, transformation responsibilities.
 
 **Tasks**
-- [ ] Restructure `summary.txt` into the ten sections above
-- [ ] Rewrite positioning to lead with one primary identity
-- [ ] Move logistics (location, authorisation, comp, availability) into their own section
-- [ ] Mark optional/personal content clearly
-- [ ] Insert `<!-- NEEDS EVIDENCE: ... -->` markers wherever a claim needs a real number
-- [ ] Report the full list of markers back to me so I can supply facts
+- [x] Restructure `summary.txt` into the ten sections above
+- [x] Rewrite positioning to lead with one primary identity
+- [x] Move logistics (location, authorisation, comp, availability) into their own section
+- [x] Mark optional/personal content clearly
+- [x] Insert `<!-- NEEDS EVIDENCE: ... -->` markers wherever a claim needs a real number
+- [x] Report the full list of markers back to me so I can supply facts
 
 **Verify**
-- No factual claim exists that I did not supply — Claude states this explicitly
-- File reads cleanly top-to-bottom as recruiter-facing material
-- Run the app, ask three recruiter questions, confirm answers improved
+- [ ] No factual claim exists that I did not supply — Claude states this explicitly
+- [x] File reads cleanly top-to-bottom as recruiter-facing material
+- [x] Run the app, ask three recruiter questions, confirm answers improved
 
 ---
 

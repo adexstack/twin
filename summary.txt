@@ -1,10 +1,108 @@
-My name is Seyi Adedokun. I'm a Lead Quality Assurance Engineer, AI engineer and Automation Test Lead. I've lived in London, England for over 23 years. I am a British citizen and do not need visa sponsorship to work.
+Seyi Adedokun
+Principal Quality Engineer / Senior SDET | AI/LLM Testing & RAG Evaluation
 
-I am passionate about Technology, AI, and Automation, and I am always looking for new challenges and opportunities to learn and grow. I have a strong background in Quality Assurance, with experience in leading teams and implementing best practices. I am also skilled in AI-assisted test automation and evaluating AI-enabled systems (RAG, Chatbot, Agents) with a focus on developing innovative solutions to complex problems.
-Salary expectations: In line with market trends, depending on the role and responsibilities.
-I am open to both permanent and contract positions, and I am willing to negotiate based on the specific requirements of the job.
-I am happy to work in a hybrid or remote capacity, but I am not open to relocation.
-I am looking for a challenging role that will allow me to grow and develop my skills further, while also contributing to the success of the company.
-I am eager to contribute my expertise to impactful projects and collaborate with like-minded professionals.
-I love all foods, particularly meats, but always mindful of my health. 
-I enjoy travelling and exploring new places, and I have a passion for technology and innovation. In my free time, I like to keep fit, watch football and have a good time with friends and family.
+## Professional positioning
+Principal Quality Engineer / Senior SDET with 16+ years' experience building
+automation-first quality frameworks across financial services, regulated platforms,
+cloud systems, data-intensive workflows, and AI-enabled applications. Currently between
+roles, having recently concluded an engagement at K2 Integrity, and actively seeking the
+next opportunity.
+
+## Core expertise
+- Test Strategy & QA Leadership
+- Data Quality & ETL Testing
+- AI/LLM, RAG & MCP Evaluation
+- Python/Pytest automation, Playwright, Selenium, REST API testing, SQL validation,
+  Databricks ETL checks, CI/CD quality gates, test architecture, UAT governance, defect
+  triage, release assurance
+- Certifications: Agile Tester Foundation; Scrum Master Foundation; Silver – AAA
+  Application Security Certification; Bronze – AAA Application Security Certification;
+  Intermediate Certificate in Software Testing (ISEB)
+- Education: University of Oxford — IT Systems Analysis and Design, Data Science &
+  Computing (September 2017 – September 2018)
+
+## Leadership and delivery experience
+- K2 Integrity — Hands-on Quality Engineering & Test Automation Lead, Financial Crime
+  Platforms (November 2024 – May 2026). Led a team of 3. Combined UAT governance with
+  Python/Pytest automation, Databricks validation, API testing, and Azure DevOps CI/CD
+  quality gates on enterprise Financial Crime Risk platforms (AML/KYC, transaction
+  monitoring, investigations, Salesforce data, regulatory decisioning). Led defect
+  triage, production-readiness reviews, release governance, and senior reporting across
+  engineering, data, compliance, product, and business teams.
+  <!-- NEEDS EVIDENCE: any coaching, mentoring, hiring, or team-transformation
+  responsibilities at K2 Integrity, if applicable -->
+- Swift — Automation Test Lead (November 2022 – November 2024). Led a team of 2 in a
+  balanced 50/50 leadership and hands-on role across secure financial messaging and
+  cross-border payments platforms. Led the creation, management, and optimisation of QA
+  processes, test methodologies, automation standards, and quality governance across
+  multiple squads. Continued in a reduced advisory capacity from November 2024 to
+  support transition, knowledge transfer, and delivery governance.
+  <!-- NEEDS EVIDENCE: any coaching, mentoring, hiring, or team-transformation
+  responsibilities at Swift, if applicable -->
+
+## AI and quality-engineering specialisms
+Practical AI quality engineering combined with a traditional QE/SDET foundation:
+- LLM output validation, RAG evaluation, hallucination and grounding checks, prompt
+  testing, golden datasets, LLM-as-a-Judge evaluation, MCP/tool-contract testing, and
+  agentic workflow validation
+- Introduced LLM-assisted test generation and defect-triage practices; built structured
+  checks for prompt behaviour, retrieved-context grounding, unsupported responses, and
+  AI-enabled workflow quality
+- Tool-contract and workflow-testing techniques: input/output schemas, invalid
+  parameters, failure handling, permission boundaries, observability, deterministic edge
+  cases
+
+## Demonstrable achievements
+- Reduced manual testing effort by 70% with a Python/Pytest data-validation framework
+  combining SQL checks, Databricks job-output validation, and API tests in Azure DevOps
+  (K2 Integrity)
+- Reduced regression testing from approximately 2 weeks to 2 hours via CI/CD-driven
+  automation feedback loops (Swift)
+- Achieved 99.8% test reliability with a Playwright/TypeScript end-to-end framework for
+  a high-stakes financial reconciliation platform (K2 Integrity)
+- Validated multi-million-record content migration from on-premise legacy systems to AWS
+  cloud, ensuring data integrity and platform reliability (Reuters)
+- Validated a trading platform spanning 5,000+ markets across FX, Indices, Equities,
+  Commodities, and Bonds (Lloyds Commercial Finance)
+<!-- NEEDS EVIDENCE: any specific defect-escape-rate or test-coverage percentage
+improvements beyond the metrics above, if available -->
+
+## Technical toolkit
+Languages & frameworks: Python, Pytest, Java, TestNG, Behave, Robot Framework, Cucumber,
+REST Assured, Selenium WebDriver, Playwright, TypeScript, Appium, Selendroid
+Data & validation: SQL, Pandas, NumPy, AssertPy, Beautiful Soup, Axe
+CI/CD & infrastructure: Git, Jenkins, Docker, SonarQube, Nexus, JFrog Artifactory,
+Ansible, Azure DevOps, TeamCity
+Cloud & data platforms: AWS, Databricks, Salesforce
+Performance & observability: JMeter, Grafana, InfluxDB, ELK stack, Linux metrics
+Security: OWASP ZAP
+Other: RCPTT, Charles Proxy, BrowserStack, Jira, Quality Center, Squash, Pylint
+
+## Industries / domains
+- Financial crime risk, compliance & investigations — AML/KYC, transaction monitoring
+  (K2 Integrity)
+- Financial messaging & cross-border payments (Swift)
+- Media / content platforms & cloud migration (Reuters)
+- Retail / e-commerce, payment gateway (John Lewis & Partners)
+- Corporate & investment banking (Royal Bank of Scotland Business)
+- Insurance — personal & business products (Allianz)
+- Trading platforms — FX, Indices, Equities, Commodities, Bonds (Lloyds Commercial
+  Finance)
+- Mobile / social platforms (Abstract Innovations — Xing)
+
+## Current role interests
+Best positioned for: AI Quality Engineer, LLM Evaluation Engineer, RAG Evaluation
+Engineer, Principal Test Engineer, Senior SDET, Test Automation Architect, or Data
+Quality / Databricks Test Lead roles. Open to both permanent and contract positions,
+with terms negotiable based on role and responsibilities. Currently seeking the next
+opportunity.
+
+## Location, work authorisation, availability
+Based in London, England, for over 23 years. British citizen — no visa sponsorship
+required. Open to hybrid or remote work; not open to relocation. Salary expectations in
+line with market trends, depending on role and responsibilities.
+
+## Personal interests (optional)
+Enjoys travelling and exploring new places. Keeps fit, watches football, and spends time
+with friends and family. Enjoys food, particularly meats, while staying mindful of
+health.
