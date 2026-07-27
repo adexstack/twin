@@ -303,11 +303,60 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
         logger.info("chat_metrics %s", json.dumps(metrics))
 
 
+HEADER_MARKDOWN = """
+# Meet Seyi's Career AI
+
+<p class="twin-subtitle">Explore Seyi Adedokun's quality engineering, test automation, leadership, and applied AI experience.</p>
+<p class="twin-role-line">Seyi Adedokun — Principal Quality Engineer / Senior SDET | AI/LLM Testing &amp; RAG Evaluation</p>
+<p class="twin-disclosure">This assistant represents Seyi using information from his professional profile. It is an AI, not Seyi personally.</p>
+""".strip()
+
+EXPERTISE_CHIPS_HTML = "".join(
+    f'<span class="twin-chip">{label}</span>'
+    for label in ("Quality Engineering", "Automation", "AI Evaluation", "Test Leadership")
+)
+
+EMPTY_CHAT_PLACEHOLDER = (
+    "Hi, I'm Seyi's career AI. Ask me about his quality engineering leadership, "
+    "automation experience, AI testing work, or current opportunities."
+)
+INPUT_PLACEHOLDER = "Ask about Seyi's experience, skills, leadership, or availability…"
+
+PRIVACY_NOTE_MARKDOWN = (
+    'If you share your email to arrange a follow-up, it is sent directly to Seyi '
+    "via a private notification for that purpose only — it is not stored publicly "
+    "or used for anything else."
+)
+
+FOOTER_MARKDOWN = """
+<p class="twin-footer">
+  <a href="https://www.linkedin.com/in/seyi-a-006a90166" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+  <a href="https://github.com/adexstack" target="_blank" rel="noopener noreferrer">GitHub</a>
+</p>
+""".strip()
+
 if __name__ == "__main__":
-    gr.ChatInterface(
-        chat,
-        examples=EXAMPLES,
-        title="Digital Twin",
-        description="Talk to my AI twin about my career",
-        chatbot=gr.Chatbot(show_label=False),
-    ).launch(css=CSS, js=JS, theme=gr.themes.Base())
+    with gr.Blocks(title="Meet Seyi's Career AI") as demo:
+        with gr.Column(elem_id="twin-app"):
+            gr.Markdown(HEADER_MARKDOWN, sanitize_html=False)
+            gr.HTML(EXPERTISE_CHIPS_HTML, elem_id="twin-chips")
+            gr.ChatInterface(
+                chat,
+                examples=EXAMPLES,
+                chatbot=gr.Chatbot(
+                    elem_id="twin-chatbot",
+                    show_label=False,
+                    placeholder=EMPTY_CHAT_PLACEHOLDER,
+                ),
+                textbox=gr.Textbox(
+                    elem_id="twin-textbox",
+                    placeholder=INPUT_PLACEHOLDER,
+                    submit_btn="Ask Seyi's AI",
+                ),
+            )
+            gr.Markdown(
+                PRIVACY_NOTE_MARKDOWN, elem_classes=["twin-privacy-note"], sanitize_html=False
+            )
+            gr.Markdown(FOOTER_MARKDOWN, sanitize_html=False)
+
+    demo.launch(css=CSS, js=JS, theme=gr.themes.Base())

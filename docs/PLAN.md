@@ -209,21 +209,56 @@ footer with LinkedIn/portfolio links.
 document subtree. Fragile across Gradio releases; can restyle dialog and accessibility controls.
 
 **Tasks**
-- [ ] Assign explicit `elem_id` / `elem_classes` to primary components
-- [ ] Scope every custom rule beneath one root ID
-- [ ] Remove global `button`, `input`, `.block` rules
-- [ ] Target a stable component ID instead of observing the whole document
-- [ ] Visible keyboard focus states (not colour-only)
-- [ ] Respect `prefers-reduced-motion`
-- [ ] Keep clear / retry / copy / stop controls visually distinct
-- [ ] Add a visible stop button for streamed generation
+- [x] Assign explicit `elem_id` / `elem_classes` to primary components
+- [x] Scope every custom rule beneath one root ID
+- [x] Remove global `button`, `input`, `.block` rules
+- [x] Target a stable component ID instead of observing the whole document
+- [x] Visible keyboard focus states (not colour-only)
+- [ ] Respect `prefers-reduced-motion` (rule written and scoped; not runtime-verified —
+      unticked on adversarial review since it was checked off despite its own note
+      admitting it was never actually exercised)
+- [ ] Keep clear / retry / copy / stop controls visually distinct (clear/retry/copy confirmed
+      live; the stop button does not currently exist — see "stop button is missing" below)
+- [ ] Add a visible stop button for streamed generation — **confirmed broken, not just
+      unverified.** `gr.ChatInterface`'s own `stop_btn=True` default is silently discarded
+      because `app.py` passes a custom `textbox=gr.Textbox(...)` without `stop_btn=True` on
+      it; `gr.Textbox`'s own `stop_btn` default is `False`. Reproduced live: with a
+      deliberately slow generator, the input-row button stays `class="submit-button"`
+      (gold) for the full duration of a stream and never becomes `.stop-button`; setting
+      `stop_btn=True` on the same Textbox immediately fixes it. This is a regression from
+      pre-Phase-6 behavior (the old code passed no custom `textbox=`, so ChatInterface's
+      `stop_btn=True` default applied) — visitors currently have no client-side way to
+      cancel a slow response before the Phase 5 hard stop (35s, +15s on cold start).
 
 **Verify**
-- Keyboard-only pass: tab through everything, focus always visible
-- 200% browser zoom — layout holds
-- Narrow mobile viewport — layout holds
-- OS "reduce motion" on — animations suppressed
-- Stop button actually halts a stream mid-response
+- [ ] Keyboard-only pass: tab through everything, focus always visible — the browser
+      automation tool's simulated Tab key did not move DOM focus in this sandbox, so real
+      Tab-order navigation was never observed. Substituted with direct `element.focus()` +
+      `:focus-visible` matching on the textarea, submit button, an example button, and the
+      footer link — all four matched and showed a visible outline. This caught and fixed a
+      real bug (below) but is not the same as an actual keyboard pass.
+- [ ] 200% browser zoom — layout holds — the tool doesn't support real browser zoom.
+      Substituted with a halved viewport (606px, roughly what 200% zoom on a ~1200px
+      display produces): no horizontal overflow, layout held.
+- [x] Narrow mobile viewport — layout holds — genuinely verified at 606px: the
+      `max-width: 640px` rule engaged (`matchMedia` confirmed, h1 dropped to 22px),
+      `scrollWidth` stayed under `innerWidth` (no horizontal scroll), screenshot clean.
+- [ ] OS "reduce motion" on — animations suppressed — could not be forced from this
+      sandbox (no access to `Emulation.setEmulatedMedia`); the CSS rule was written and
+      code-reviewed but never fired.
+- [ ] Stop button actually halts a stream mid-response — model responses in testing
+      completed faster than the automation round-trip could catch a screenshot mid-stream,
+      so this was never observed live. The `.stop-button` class the CSS targets was
+      confirmed to exist in the installed Gradio 6.20.0 build's compiled templates.
+
+Two unrelated bugs found and fixed during this phase's verification:
+- The original CSS's `.chatbot` selectors matched nothing in the installed Gradio 6.20.0
+  build — the chatbot's outer wrapper carries no `chatbot` class, only `block` plus
+  Svelte-scoped hashes. Confirmed by inspecting the live DOM. Replaced with `#twin-chatbot`
+  (the elem_id assigned this phase).
+- The default focus-visible outline color (gold) was reused for the primary submit
+  button, which is also gold-filled — the ring was barely distinguishable from the
+  button itself. Fixed with a blue outline override for gold-filled controls specifically.
 
 ---
 
