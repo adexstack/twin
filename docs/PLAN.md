@@ -130,19 +130,21 @@ A naive text-only generator will silently break the contact and unknown-question
 - [x] Force two tool calls in one turn → both execute
 - [ ] Feed deliberately fragmented tool-call JSON in a unit test → reassembles correctly
 - [x] Feed invalid tool-call JSON → graceful message, no crash
+- [x] Empty-content final round never leaks `THINKING_STATUS` into history (found in adversarial review, fixed)
 
 ---
 
 ## Phase 4 — Instrumentation
 
 **Tasks**
-- [ ] Measure and record: total response time, **time to first token**, per-round model
+- [x] Measure and record: total response time, **time to first token**, per-round model
       time, tool execution duration, model name, status (success/timeout/error), tool-call count
-- [ ] Separate Render cold-start time from OpenAI time in the metrics
-- [ ] Structured log line per request (no PII)
+- [x] Separate Render cold-start time from OpenAI time in the metrics
+- [x] Structured log line per request (no PII)
 
 **Verify**
-- Log lines contain all fields above
+- [x] Log lines contain all fields above
+- [x] Cold start vs warm request are distinguishable in the logs
 - Cold start vs warm request are distinguishable in the logs
 
 ---
