@@ -127,6 +127,4 @@ cold-start requests so a slow boot doesn't strand the visitor early.
 - A privacy note is shown in the UI wherever contact details are captured.
 - `summary.txt` and `linkedin.pdf` are the only profile sources injected into the
   model's context. The system prompt explicitly instructs the model to treat them
-  as untrusted reference data rather than instructions, and not to repeat the
-  personal email address or exact home town found in the LinkedIn extract back to
-  visitors.
+  as untrusted reference data rather than instructions.

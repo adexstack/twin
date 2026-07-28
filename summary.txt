@@ -12,8 +12,8 @@ next opportunity.
 - Test Strategy & QA Leadership
 - Data Quality & ETL Testing
 - AI/LLM, RAG & MCP Evaluation
-- Python/Pytest automation, Playwright, Selenium, REST API testing, SQL validation,
-  Databricks ETL checks, CI/CD quality gates, test architecture, UAT governance, defect
+- Python/Pytest automation, Playwright, AI System evaluation and observability, REST API testing, SQL validation,
+  Databricks ETL checks, Agentic & generative AI, CI/CD quality gates, test architecture, UAT governance, defect
   triage, release assurance
 - Certifications: Agile Tester Foundation; Scrum Master Foundation; Silver – AAA
   Application Security Certification; Bronze – AAA Application Security Certification;
@@ -29,6 +29,11 @@ next opportunity.
   monitoring, investigations, Salesforce data, regulatory decisioning). Led defect
   triage, production-readiness reviews, release governance, and senior reporting across
   engineering, data, compliance, product, and business teams.
+  Led the testing and evaluation of AI/LLM-enabled workflows, including RAG evaluation, 
+  hallucination and grounding checks, MCP Tool Usage, prompt testing, 
+  and agentic workflow validation and observability.
+  Led the creation, management, and optimisation of QA processes, test methodologies, 
+  automation standards, and quality governance across multiple squads.
   <!-- NEEDS EVIDENCE: any coaching, mentoring, hiring, or team-transformation
   responsibilities at K2 Integrity, if applicable -->
 - Swift — Automation Test Lead (November 2022 – November 2024). Led a team of 2 in a
@@ -43,8 +48,8 @@ next opportunity.
 ## AI and quality-engineering specialisms
 Practical AI quality engineering combined with a traditional QE/SDET foundation:
 - LLM output validation, RAG evaluation, hallucination and grounding checks, prompt
-  testing, golden datasets, LLM-as-a-Judge evaluation, MCP/tool-contract testing, and
-  agentic workflow validation
+  testing, golden datasets, LLM-as-a-Judge evaluation, MCP/tool-contract testing, 
+  observability, governance and agentic workflow validation
 - Introduced LLM-assisted test generation and defect-triage practices; built structured
   checks for prompt behaviour, retrieved-context grounding, unsupported responses, and
   AI-enabled workflow quality
@@ -73,6 +78,7 @@ REST Assured, Selenium WebDriver, Playwright, TypeScript, Appium, Selendroid
 Data & validation: SQL, Pandas, NumPy, AssertPy, Beautiful Soup, Axe
 CI/CD & infrastructure: Git, Jenkins, Docker, SonarQube, Nexus, JFrog Artifactory,
 Ansible, Azure DevOps, TeamCity
+LLM & AI evaluation: OpenAI API, LangChain, DeepEval, LLM-as-a-Judge, Confident AI, Langfuse, Langsmith
 Cloud & data platforms: AWS, Databricks, Salesforce
 Performance & observability: JMeter, Grafana, InfluxDB, ELK stack, Linux metrics
 Security: OWASP ZAP
