@@ -10,7 +10,9 @@ REMOVED_EXAMPLES = (
 
 
 def test_agentic_ai_example_prompt_is_offered():
-    assert "What is Seyi's experience with Agentic and Generative AI Testing?" in styles.EXAMPLES
+    assert "What experience does Seyi have with agentic workflows and generative AI?" in (
+        styles.EXAMPLES
+    )
 
 
 def test_removed_example_prompts_are_gone():

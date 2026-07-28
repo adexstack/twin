@@ -559,6 +559,89 @@ html, body, gradio-app { background: var(--twin-bg) !important; }
   .gradio-container { padding: 22px 14px 36px !important; }
   #twin-app h1 { font-size: 22px !important; }
 }
+
+/* ---------- Header actions (Download CV / Contact Seyi) ---------- */
+#twin-header-actions {
+  gap: 10px !important;
+  margin: 4px 0 16px !important;
+}
+#twin-header-actions button {
+  min-height: 40px !important;
+  flex: 0 0 auto !important;
+  align-self: auto !important;
+}
+
+/* ---------- Download CV / Contact Seyi panels ----------
+   Plain in-flow bordered sections rather than a fixed-position overlay: Gradio has no
+   built-in focus trap, and a custom one would risk the fragile CSS/JS already
+   documented elsewhere in this file. An in-flow panel stays fully keyboard- and
+   screen-reader-navigable with no extra JS. */
+#twin-cv-panel, #twin-contact-panel, #twin-reco-panel {
+  background: var(--twin-surface) !important;
+  border: 1px solid var(--twin-border-strong) !important;
+  padding: 20px 108px 20px 20px !important;
+  margin: 0 0 16px !important;
+  position: relative !important;
+}
+#twin-cv-close, #twin-contact-close {
+  position: absolute !important;
+  top: 12px !important;
+  right: 12px !important;
+  min-height: 32px !important;
+  padding: 0 10px !important;
+}
+#twin-cv-step-initial button,
+#twin-cv-step-jd button,
+#twin-cv-step-clarify button,
+#twin-cv-step-result button {
+  display: flex !important;
+  width: 100%;
+  margin: 6px 0 0 !important;
+  text-align: left !important;
+  justify-content: flex-start !important;
+}
+#twin-cv-panel textarea, #twin-contact-panel textarea, #twin-contact-panel input {
+  width: 100% !important;
+}
+.twin-contact-linkedin {
+  color: var(--twin-link) !important;
+  font-size: 13px !important;
+  text-decoration: underline;
+}
+
+/* ---------- Footer action buttons ---------- */
+#twin-footer-actions {
+  gap: 8px !important;
+  margin: 8px 0 0 !important;
+}
+#twin-footer-actions button {
+  min-height: 32px !important;
+  font-size: 10px !important;
+  flex: 0 0 auto !important;
+}
+
+/* ---------- Download buttons (render as <a>, not <button>) ---------- */
+#twin-app a.lg, #twin-app a[href][download] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-family: 'JetBrains Mono', 'SF Mono', Menlo, monospace !important;
+  letter-spacing: 0.04em !important;
+  text-transform: none !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  border: 1px solid var(--twin-border) !important;
+  color: var(--twin-text) !important;
+  padding: 10px 14px !important;
+  min-height: 40px !important;
+  text-decoration: none !important;
+  cursor: pointer;
+}
+#twin-app a.primary[href][download] {
+  background: var(--twin-gold) !important;
+  border-color: var(--twin-gold) !important;
+  color: #111111 !important;
+}
 """
 
 JS = """
@@ -594,6 +677,36 @@ JS = """
     // appears, then disconnect — no open-ended whole-document observation.
     const appRoot = document.getElementById('twin-app') || document.body;
     const observer = new MutationObserver(() => { if (attach()) observer.disconnect(); });
+    observer.observe(appRoot, { childList: true, subtree: true });
+  }
+
+  // Analytics bridge: the footer LinkedIn/GitHub icons are plain <a> tags inside a
+  // gr.HTML block, so they have no Gradio click event of their own. Forward a real
+  // click to the matching hidden gr.Button (twin-linkedin-track / twin-github-track),
+  // whose Python handler logs the analytics event server-side. The links still
+  // navigate normally (target="_blank"); this only adds a side-channel click.
+  const bridgeAnalyticsLink = (hrefSubstring, hiddenBtnId) => {
+    const hiddenBtn = document.querySelector('#' + hiddenBtnId + ' button');
+    if (!hiddenBtn) return false;
+    document.querySelectorAll(`a[href*="${hrefSubstring}"]`).forEach((anchor) => {
+      if (anchor.dataset.twinTracked) return;
+      anchor.dataset.twinTracked = '1';
+      anchor.addEventListener('click', () => hiddenBtn.click());
+    });
+    return true;
+  };
+
+  const attachAnalyticsBridge = () => {
+    const linkedinOk = bridgeAnalyticsLink('linkedin.com', 'twin-linkedin-track');
+    const githubOk = bridgeAnalyticsLink('github.com', 'twin-github-track');
+    return linkedinOk && githubOk;
+  };
+
+  if (!attachAnalyticsBridge()) {
+    const appRoot = document.getElementById('twin-app') || document.body;
+    const observer = new MutationObserver(() => {
+      if (attachAnalyticsBridge()) observer.disconnect();
+    });
     observer.observe(appRoot, { childList: true, subtree: true });
   }
 }

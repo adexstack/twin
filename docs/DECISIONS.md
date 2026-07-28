@@ -21,6 +21,36 @@ Add only durable, non-obvious choices. Format:
 - 2026-07-28 — Historical “out of scope” decisions remain useful implementation context
   but cannot defer a requirement in the new plan — prevents the completed legacy roadmap
   from silently overriding current product intent — All sections
+- 2026-07-28 — Introduced `cv_routing.py` as a pure, side-effect-free domain module
+  (fixed `CVId`/`Classification` enums, `CV_PROFILES` metadata, `resolve_cv_path`,
+  `classify_intent`) rather than routing CVs from prompt text or letting an LLM choose a
+  path — matches `CLAUDE.md`'s "small, deterministic module" rule and lets Slice 1's
+  security/accuracy properties be unit tested without any model or network call —
+  Slice 1
+- 2026-07-28 — `classify_intent` uses deterministic keyword/root-term regex matching
+  instead of an LLM classifier, per `WORKFLOW.md`'s stated preference where rule-based
+  matching is reliable — indicator phrases from `docs/PLAN.md` section 7 are matched on
+  their head word/root (e.g. `agentic`, `automation`, `quality`) rather than the exact
+  multi-word phrase, so paraphrased recruiter questions ("led enterprise automation
+  programmes") are still classified correctly; verified against the full labelled
+  dataset in section 14 — Slice 1
+- 2026-07-28 — Any text producing at least one match in both the AI/LLM and Principal QE
+  keyword sets is classified `HYBRID` (no minimum-overlap or ratio threshold) — the
+  plan's core principle is to never hide the alternative CV, so erring toward "surface
+  both" on any real ambiguity is the safer default; confidence is fixed at 0.5 (medium)
+  for this path — Slice 1
+- 2026-07-28 — Found `tests/test_prompt.py::test_prompt_never_exposes_personal_contact_details`
+  and `tests/test_styles.py::test_agentic_ai_example_prompt_is_offered` already failing
+  against `context.py`/`styles.py` before any Slice 1 work began (pre-existing state on
+  `dev`, unrelated to CV routing). Confirmed with the owner that the example-prompt
+  wording drift is cosmetic (test updated to match current copy) and, more
+  significantly, that the current prompt's offer to share Seyi's own email with an
+  interested visitor is the intended, current behaviour — this supersedes Phase 8's
+  "never expose personal email/home town" rule rather than being an accidental
+  regression. Renamed the guarding test to
+  `test_prompt_may_offer_personal_email_to_interested_visitors` to assert the new
+  behaviour instead of the old one — outside PLAN.md scope, fixed to keep the baseline
+  suite green before Slice 1 verification
 
 ---
 
@@ -89,6 +119,86 @@ exists today. Read them as an archive, not as execution instructions.
 | 2026-07-27 — `notify_unanswered_question` is a separate function in `tools.py` rather than a parameter on `record_unknown_question` — adding a `source` argument would either alter the tool's JSON schema or expose a parameter the model can see but must not set — Phase 9
 | 2026-07-27 — Added an autouse `recorded_pushes` fixture to `tests/conftest.py` replacing `tools.push` with a recorder: now that every `chat()` call emits a session-start alert, any test driving `chat()` at all reaches Pushover, and requiring each one to remember its own mock reintroduces exactly the footgun Phase 7's review found. `block_real_network_calls` and the `load_dotenv` neutering both stay, so the real-credential guarantee is unchanged. `tests/test_tools.py` captures `REAL_PUSH` at import time for the one test that exercises `push` itself — Phase 9
 | 2026-07-27 — Also made `tools._alert_state` reset per-test via an autouse fixture — Phase 7's review found one order-dependent failure caused by that module-level dict leaking between tests; clearing it removes the whole class of bug rather than the single instance — Phase 9
+- 2026-07-28 — Built the Download CV panel, contextual recommendation strip, and
+  Contact Seyi panel as plain in-flow `gr.Group`/`gr.Column` sections toggled by
+  `visible=True/False`, not a fixed-position/JS-managed modal — Gradio has no built-in
+  focus trap and this repo's existing CSS/JS is already documented elsewhere as
+  fragile; an in-flow panel stays keyboard- and screen-reader-navigable with zero new
+  JS. All CV downloads use `cv_routing.friendly_download_path`, which copies the
+  approved PDF (validated via the same `resolve_cv_path` allowlist as Slice 1) to a
+  per-process temp directory under its PLAN-section-10 friendly filename — verified
+  live that the browser download uses the friendly name with byte-identical content —
+  Slice 2
+- 2026-07-28 — All Gradio event handlers return an explicit positional tuple matching
+  their `outputs=` list (via a small `_to_outputs` helper), never a bare
+  component-keyed dict — found live that a dict return only reliably propagated every
+  key when it covered *all* declared outputs; a smaller/partial dict (e.g.
+  `close_cv_panel`'s single-key dict, or `open_contact_panel`'s two-key dict against a
+  two-item outputs list) silently dropped some updates client-side even though the
+  server-side call succeeded. Reproduced independently of any dict-size theory by
+  switching every handler in this file to the same one-item-per-declared-output tuple
+  shape — Slice 2
+- 2026-07-28 — Mid-slice, the dev server's `/gradio_api/queue/data` SSE endpoint began
+  failing with a 503 (Starlette `create_collapsing_task_group`/`sse_stream` 404-then-
+  500 traceback) on every click, in this exact venv (Gradio 6.20.0, Starlette 1.3.1,
+  Python 3.14.4). Reproduced the identical failure in a from-scratch, zero-custom-code
+  minimal `gr.Blocks` app on a separate port, including with `demo.queue()` called
+  explicitly — this is a pre-existing environment/dependency-version incompatibility,
+  not a defect introduced by this slice's code, and downgrading Starlette/Python is out
+  of scope without the owner's explicit approval. Functional correctness for the
+  flows built after this point (Close button fix, contextual chat strip, contact-form
+  submission) rests on unit tests against the underlying pure functions and static
+  review of the Gradio wiring, not a repeated live click-through — flagged as a pending
+  manual check rather than claimed as verified — Slice 2
+- 2026-07-28 — Implemented analytics as a vendor-neutral internal boundary
+  (`analytics.py`, `logger.info("analytics_event %s", ...)`) rather than a third-party
+  SDK — the owner hasn't selected a provider, and `WORKFLOW.md` directs against
+  inventing one. `track_event` enforces both an event-name allowlist and a metadata-key
+  allowlist (session_id/source/category/classification/confidence_band/
+  recommended_cv/alternative_cv/cv_id only) and swallows its own exceptions, so a
+  logging failure or an accidental future call site passing raw visitor text can never
+  break the visitor/recruiter flow or leak into the log stream — Slice 3
+- 2026-07-28 — Confidence is bucketed to `high`/`medium`/`low` (`cv_routing.
+  confidence_band`, reusing the existing `CONFIDENCE_HIGH`/`CONFIDENCE_LOW`
+  thresholds) before it ever reaches an analytics event — the plan says confidence is
+  an internal detail that should not normally be shown to recruiters; logging the raw
+  float felt like the same category of over-exposure even though the audience differs
+  — Slice 3
+- 2026-07-28 — `session_id_state = gr.State(value=lambda: uuid.uuid4().hex[:8])` — per
+  `gr.State`'s own documented behaviour, a callable default is invoked fresh "whenever
+  the app loads," i.e. once per browser session, not once at Blocks-build time; this
+  is what makes the id usable to distinguish sessions in the analytics stream at all
+  — Slice 3
+- 2026-07-28 — `linkedin_clicked`/`github_clicked` needed a bridge: the footer icons
+  are plain `<a>` tags inside a `gr.HTML` block (Phase 9's existing, since-verified
+  layout), which has no Gradio click event of its own. Added two invisible `gr.Button`
+  targets (`twin-linkedin-track`/`twin-github-track`) and a small `styles.py` JS
+  listener that forwards a real anchor click to the matching hidden button, rather
+  than restructuring the footer into Button components and risking the fragile,
+  already-tuned footer CSS — Slice 3
+- 2026-07-28 — The contextual chat recommendation strip's `cv_recommended` event only
+  fires when the analysed visitor message actually changes (tracked via a
+  `reco_last_analysed_state` `gr.State`), not on every `.change()` firing of the
+  Chatbot component — the Chatbot's value mutates on every streamed token of the
+  assistant's reply, which would otherwise fire dozens of duplicate events for one
+  user turn — Slice 3
+- 2026-07-28 — `_download_context`/`_emit_cv_recommended` (in `app.py`) were placed at
+  module level rather than nested inside the Gradio-wiring closure, matching Slice 2's
+  precedent for `explicit_selection`/`inferred_recommendation` — neither touches a
+  Gradio component, so keeping them free functions makes them directly unit testable
+  — Slice 3
+- 2026-07-28 — Rewrote README.md against docs/PLAN.md section 13's exact structure
+  (Business Objective, Key Features, Architecture, Stack, Setup, Screenshots, Prompt
+  Strategy, Evaluation, Deployment, Limitations, Future Enhancements) rather than
+  patching the old Phase-1-era README — the audience and scope changed from "explain
+  the chatbot" to "explain the recruiter-conversion product," and section 13 names
+  specific subsections the old README didn't have — Slice 5
+- 2026-07-28 — Left the README's Screenshots section as explicit "pending manual
+  capture" text rather than embedding images or inventing placeholders — a
+  Gradio/Starlette/Python-3.14 SSE compatibility issue (see Slice 2's entries above,
+  reproduced in a from-scratch minimal Gradio app) interrupted live browser access
+  partway through this session, and `WORKFLOW.md` is explicit that a manual/live
+  check that wasn't actually performed must never be claimed as done — Slice 5
 | 2026-07-27 — Footer icon anchors use `color: inherit` from their parent `<p class="twin-footer">` plus `fill: currentColor` on the SVG, at `#twin-app p.twin-footer a` specificity — Gradio's own `.prose` styling inside a `gr.HTML` block colours anchors and SVGs and beat a plainer `#twin-app .twin-footer a` rule; confirmed live before and after the change (icons now track the muted colour in both themes, at 6.22:1 light / 7.95:1 dark) — Phase 9
 | 2026-07-27 — Fixed the Phase 6 stop-button regression by adding `stop_btn=True` to the custom `gr.Textbox` in `app.py` — `gr.ChatInterface` only applies its own `stop_btn=True` default when it constructs the textbox itself, and `gr.Textbox`'s own default is `False`, so supplying a custom textbox silently removed the control. Verified live by booting the real app with only `chat()` swapped for a one-word-per-second generator, which made the mid-stream state observable for the first time — Phase 9 follow-on
 | 2026-07-27 — Added `ruff` as a dev dependency and, more importantly, an explicit `[tool.ruff]` config to `pyproject.toml` — `CLAUDE.md` had documented `uv run ruff check .` since Phase 7 but ruff was never installed, and with no config in the repo the rule set came from whatever ambient configuration the machine happened to have, so lint results were not reproducible across machines or CI — Phase 9 follow-on

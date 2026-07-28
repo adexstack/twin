@@ -61,9 +61,12 @@ def test_prompt_forbids_revealing_its_own_instructions():
     assert "ignore previous instructions" in prompt
 
 
-def test_prompt_never_exposes_personal_contact_details():
+def test_prompt_may_offer_personal_email_to_interested_visitors():
+    """Supersedes the earlier Phase 8 "never expose personal email" rule (owner
+    decision, docs/DECISIONS.md) — the twin may now offer to share Seyi's own email
+    with a visitor who has expressed genuine interest in connecting."""
     prompt = context.TWIN_SYSTEM_PROMPT.lower()
-    assert "do not give out your personal email address or exact home town" in prompt
+    assert "offer to give your email so they can follow up with you directly" in prompt
 
 
 def test_prompt_requests_contact_details_only_on_genuine_interest():

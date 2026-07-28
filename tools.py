@@ -100,6 +100,60 @@ def record_user_details(
     return {"recorded": True}
 
 
+CONTACT_FIELD_MAX_CHARS = 120
+# Keeps the combined push message safely under Pushover's ~1024-character limit even
+# with a long pasted job description and message attached.
+CONTACT_MESSAGE_MAX_CHARS = 500
+
+
+def _truncate(text: str, limit: int) -> str:
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    return text[:limit].rstrip() + "…"
+
+
+def submit_contact_enquiry(
+    email: str,
+    name: str = "",
+    role_title: str = "",
+    company: str = "",
+    job_description: str = "",
+    message: str = "",
+) -> dict:
+    """Handle the recruiter enquiry form (docs/PLAN.md section 11).
+
+    A direct UI action triggered by a form submit, not a model tool — the model never
+    sees or calls this, so it carries no JSON schema. Full field content is pushed to
+    the owner (the whole point of the form) but never logged; only a masked email
+    reaches the logs, matching `record_user_details`'s existing precedent.
+    """
+    if not EMAIL_PATTERN.match(email):
+        logger.warning("Rejected contact-form submission with invalid email format")
+        return {"recorded": False, "reason": "invalid email format"}
+
+    parts = [f"Recruiter enquiry from {name.strip() or 'a recruiter'} <{email}>"]
+    if role_title:
+        parts.append(f"Role: {_truncate(role_title, CONTACT_FIELD_MAX_CHARS)}")
+    if company:
+        parts.append(f"Company: {_truncate(company, CONTACT_FIELD_MAX_CHARS)}")
+    if message:
+        parts.append(f"Message: {_truncate(message, CONTACT_MESSAGE_MAX_CHARS)}")
+    if job_description:
+        parts.append(f"Job description: {_truncate(job_description, CONTACT_MESSAGE_MAX_CHARS)}")
+
+    try:
+        push("\n".join(parts))
+    except requests.RequestException as exc:
+        logger.error(
+            "Pushover notification failed for contact enquiry from %s: %s",
+            mask_email(email),
+            exc,
+        )
+        return {"recorded": False, "reason": "notification service unavailable"}
+    return {"recorded": True}
+
+
 def record_unknown_question(question: str) -> dict:
     try:
         push(f"Recording {question} asked that I couldn't answer")
