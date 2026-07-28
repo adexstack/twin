@@ -1,6 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
+    "defaultMode": "bypassPermissions",
     "allow": [
       "Read",
       "Grep",
@@ -12,16 +13,16 @@
       "Bash(uv lock:*)",
       "Bash(uv tree:*)",
       "Bash(uv pip list:*)",
+      "Bash(uv add:*)",
+      "Bash(uv remove:*)",
+      "Bash(uv run python app.py:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
       "Bash(git add:*)"
     ],
     "ask": [
-      "Bash(uv add:*)",
-      "Bash(uv remove:*)",
-      "Bash(git commit:*)",
-      "Bash(uv run python app.py:*)"
+      "Bash(git commit:*)"
     ],
     "deny": [
       "Read(./.env)",

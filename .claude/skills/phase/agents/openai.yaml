@@ -1,4 +1,4 @@
 interface:
-  display_name: "Phase"
-  short_description: "Execute one documented implementation phase at a time"
-  default_prompt: "Use the phase skill to implement the current phase from docs/PLAN.md."
+  display_name: "Implementation Slice"
+  short_description: "Implement and verify a roadmap slice autonomously"
+  default_prompt: "Use the phase skill to implement the current slice from WORKFLOW.md in YOLO maintenance mode."

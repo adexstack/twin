@@ -75,7 +75,7 @@ LinkedIn and GitHub should remain in the footer as supporting professional links
 The system will provide two CV variants.
 
 ### AI Quality and LLM Evaluation CV
-
+"cvs/Seyi_Adedokun_AI_LLM_RAG_MCP_QA_Lead_CV.pdf"
 Recommended for roles involving:
 
 * AI Quality Engineering
@@ -91,7 +91,7 @@ Recommended for roles involving:
 * AI-focused SDET responsibilities
 
 ### Principal Quality Engineering CV
-
+"cvs/Seyi_Adedokun_Senior_SDET_Principal_Test_Engineer_CV.pdf"
 Recommended for roles involving:
 
 * Principal Test Engineering

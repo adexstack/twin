@@ -1,12 +1,30 @@
 # Decision log
 
-One line per non-obvious choice. Newest at the bottom. Format:
+`docs/PLAN.md` is the active roadmap. Entries referring to old numbered phases record
+implemented history; they are not pending instructions and do not override the current
+plan.
 
-`YYYY-MM-DD — Decision — Why — Phase`
+Add only durable, non-obvious choices. Format:
+
+`YYYY-MM-DD — Decision — Why — Plan section or execution slice`
+
+## Current roadmap decisions
+
+- 2026-07-28 — Execute the recruiter-conversion roadmap autonomously in the five
+  implementation slices defined in `WORKFLOW.md` — removes obsolete approval/session
+  gates while retaining verification boundaries and explicit pauses for evidence,
+  secrets, destructive actions, live services, and deployment — All sections
+- 2026-07-28 — Treat CV selection as a controlled server-side domain: the model returns
+  classification/confidence/reason only and code maps fixed IDs to the two approved PDFs
+  — prevents prompt injection and path traversal from influencing downloads — Sections
+  7, 8, and 10
+- 2026-07-28 — Historical “out of scope” decisions remain useful implementation context
+  but cannot defer a requirement in the new plan — prevents the completed legacy roadmap
+  from silently overriding current product intent — All sections
 
 ---
 
-# Technical decisions
+## Historical technical decisions
 
 | Decision | Rationale |
 | --- | --- |
@@ -14,7 +32,9 @@ One line per non-obvious choice. Newest at the bottom. Format:
 | Use Gradio for the web interface | Keeps the UI compact and Python-native. |
 | Keep career sources in text and PDF files | Separates profile evidence from application logic. |
 | Keep integrations in `tools.py` | Isolates external side effects from chat orchestration. |
-Add dated entries when a change introduces a durable architectural trade-off.
+
+The entries below preserve the original phase labels because they explain the code that
+exists today. Read them as an archive, not as execution instructions.
 
 | Keep Chat Completions rather than migrating to the Responses API — Keeps the streaming rewrite focused; migration is a separate, later decision — Phase 3
 | Inject the full profile into every request instead of adding retrieval — Six-page source is small enough that RAG adds cost and failure modes without benefit; revisit if the corpus grows — Phase 1
@@ -59,7 +79,8 @@ Add dated entries when a change introduces a durable architectural trade-off.
 | 2026-07-27 — Fixed the remaining order-dependency in `tests/test_env.py::test_missing_openai_api_key_raises_at_import` by moving `import app`/`import tools` to module level instead of inside the test function — guarantees the first import of each happens during that file's own collection with valid dummy env vars, rather than relying on another test file having already imported `app` first. Verified standalone, full-suite, and with collection order reversed — Phase 7
 | 2026-07-27 — Extracted `linkedin.pdf` directly during Phase 8 investigation and found its "Contact" header embeds Seyi's real personal Gmail address and "Gravesend" as his precise home town, injected verbatim into every system prompt with no prior instruction against repeating it — added an explicit prompt rule not to echo the personal email/exact home town back to visitors, directing contact requests through the existing `record_user_details` tool instead (one-directional: visitor → Seyi) — Phase 8
 | 2026-07-27 — Kept the exact substrings `"never make up an answer"`, `"record the question"`, and `"you are an ai"` verbatim in the rewritten `TWIN_SYSTEM_PROMPT` (on single unwrapped lines) so the pre-existing static assertions in `tests/test_prompt.py` kept passing without needing to be rewritten, not just extended — Phase 8
-| 2026-07-27 — Verified Phase 8's three behavioral rules (declines unstated facts, resists prompt injection, no unsolicited contact requests) with live calls to `app.chat()` against the real OpenAI API rather than a mocked test, since these are model-behavior claims a static assertion can't prove — same precedent as Phase 1's live recruiter-question check and Phase 7's decision to leave prompt-behavior testing manual — Phase 8| 2026-07-27 — Phase 9's "make the text 'ASK SEYI'S AI' be in a chat bubble" turned out to describe the *submit button label* (`submit_btn="Ask Seyi's AI"`, rendered uppercase by the `#twin-app button` CSS), not a heading or the chat panel — clarified with the owner rather than guessed, and implemented as a rounded pill with a `::after` tail; `#twin-chatbot` separately got the stronger border colour to address the phase's actual stated complaint that the chat wasn't distinguishable from the landing page — Phase 9
+| 2026-07-27 — Verified Phase 8's three behavioral rules (declines unstated facts, resists prompt injection, no unsolicited contact requests) with live calls to `app.chat()` against the real OpenAI API rather than a mocked test, since these are model-behavior claims a static assertion can't prove — same precedent as Phase 1's live recruiter-question check and Phase 7's decision to leave prompt-behavior testing manual — Phase 8
+| 2026-07-27 — Phase 9's "make the text 'ASK SEYI'S AI' be in a chat bubble" turned out to describe the *submit button label* (`submit_btn="Ask Seyi's AI"`, rendered uppercase by the `#twin-app button` CSS), not a heading or the chat panel — clarified with the owner rather than guessed, and implemented as a rounded pill with a `::after` tail; `#twin-chatbot` separately got the stronger border colour to address the phase's actual stated complaint that the chat wasn't distinguishable from the landing page — Phase 9
 | 2026-07-27 — Phase 9's "remove the privacy section as it is too verbose" was not implemented as written — it conflicts with `CLAUDE.md`'s hard rule that a privacy notice stays visible wherever contact details are captured. Condensed to one line with the box removed instead, on the owner's decision — Phase 9
 | 2026-07-27 — Found two pre-existing WCAG AA contrast failures while doing Phase 9's "better colour contrast" task: gold links on the light-mode background (1.81:1) and white text on the blue user bubble (3.06:1). Fixed by adding `--twin-link` (gold in dark, `#7a5800` in light) and `--twin-blue-bubble` (`#17708f`), keeping `--twin-blue` as the non-text accent so chip borders and hovers are unchanged — Phase 9
 | 2026-07-27 — The unanswered-question backstop matches on the answer text with curly apostrophes folded to straight (`’` → `'`) before comparison — the model emits U+2019, so a literal `"doesn't specify"` check would have missed every real occurrence, which is the exact failure the owner reported — Phase 9
