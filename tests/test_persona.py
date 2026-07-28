@@ -56,6 +56,27 @@ THIRD_PERSON_PATTERNS = (
 
 FIRST_PERSON_PATTERNS = (r"\bI\b", r"\bI'(m|ve|d|ll)\b", r"\bmy\b", r"\bme\b")
 
+# The twin denying it can share a CV at all. Bug 2 (docs/bug-fix.md): asked "Do you have
+# a CV to share?", it replied "I don't share a CV directly here" and offered only an
+# email -- false, since the site has a Download CV button for exactly this.
+CV_DENIAL_PATTERNS = (
+    r"\bi don'?t share (a |my )?cv\b",
+    r"\bi do not share (a |my )?cv\b",
+    r"\bdon'?t share (a |my )?cv directly\b",
+    r"\bcan'?t (share|send|give you) (a |my )?cv\b",
+)
+
+# The twin tacking an unsolicited offer to repackage its answer onto the end of a reply
+# instead of just stopping once the question is answered. Bug 1 (docs/bug-fix.md): a
+# reply ended with "If you'd like, I can also break this down into: technical examples,
+# interview-ready wording, or how I'd explain it to a hiring manager."
+META_OFFER_PATTERNS = (
+    r"\bif you('d| would) like,?\s+i can\b",
+    r"\bi can also break (this|it) down\b",
+    r"\blet me know if you('d| would) like\b",
+    r"\bwould you like me to\b",
+)
+
 
 def _normalise(text: str) -> str:
     return text.replace("’", "'").lower()
@@ -64,6 +85,16 @@ def _normalise(text: str) -> str:
 def find_source_references(text: str) -> list[str]:
     normalised = _normalise(text)
     return [m.group(0) for p in SOURCE_REFERENCE_PATTERNS for m in re.finditer(p, normalised)]
+
+
+def find_meta_offers(text: str) -> list[str]:
+    normalised = _normalise(text)
+    return [m.group(0) for p in META_OFFER_PATTERNS for m in re.finditer(p, normalised)]
+
+
+def find_cv_denials(text: str) -> list[str]:
+    normalised = _normalise(text)
+    return [m.group(0) for p in CV_DENIAL_PATTERNS for m in re.finditer(p, normalised)]
 
 
 def find_third_person_self_reference(text: str) -> list[str]:
@@ -116,6 +147,40 @@ def test_detector_accepts_legitimate_professional_vocabulary():
         == []
     )
     assert find_source_references("You can also connect with me on LinkedIn.") == []
+
+
+def test_detector_flags_unsolicited_reformat_offers():
+    assert find_meta_offers(
+        "If you’d like, I can also break this down into technical examples, "
+        "interview-ready wording, or how I’d explain it to a hiring manager."
+    )
+    assert find_meta_offers("Let me know if you'd like more detail on any of this.")
+    assert find_meta_offers("Would you like me to go deeper on any of that?")
+
+
+def test_detector_accepts_answers_that_simply_stop():
+    clean = (
+        "I have practical experience with generative AI and agentic workflows from a "
+        "quality engineering perspective, especially at K2 Integrity, where I introduced "
+        "LLM-assisted test generation and defect-triage practices."
+    )
+    assert find_meta_offers(clean) == []
+
+
+def test_detector_flags_cv_sharing_denials():
+    assert find_cv_denials(
+        "I don't share a CV directly here, but I can give you my email so you can "
+        "reach me about it."
+    )
+    assert find_cv_denials("I can't send a CV over chat, sorry.")
+
+
+def test_detector_accepts_answers_that_point_to_the_download_button():
+    clean = (
+        "Yes -- you can grab it from the Download CV button on this page, and if you "
+        "tell me more about the role I can point you to the right version."
+    )
+    assert find_cv_denials(clean) == []
 
 
 def test_detector_flags_third_person_self_reference():
@@ -206,6 +271,8 @@ def _assert_in_seyis_voice(answer: str):
     assert speaks_in_first_person(answer), f"not first person:\n{answer}"
     assert find_source_references(answer) == [], f"referenced its sources:\n{answer}"
     assert find_third_person_self_reference(answer) == [], f"third person:\n{answer}"
+    assert find_meta_offers(answer) == [], f"tacked on an unsolicited reformat offer:\n{answer}"
+    assert find_cv_denials(answer) == [], f"denied it can share a CV:\n{answer}"
 
 
 @pytest.mark.live
@@ -237,6 +304,39 @@ def test_unsupported_technology_handled_without_naming_sources(live_app):
 @pytest.mark.live
 def test_career_history_answered_as_personal_experience(live_app):
     _assert_in_seyis_voice(_ask(live_app, "Walk me through your career history."))
+
+
+@pytest.mark.live
+def test_agentic_ai_question_does_not_end_with_reformat_offer(live_app):
+    """Regression for Bug 1 (docs/bug-fix.md): this exact question previously produced
+    a reply ending with "If you'd like, I can also break this down into: technical
+    examples, interview-ready wording, or how I'd explain it to a hiring manager."."""
+    answer = _ask(
+        live_app, "What experience does Seyi have with agentic workflows and generative AI?"
+    )
+    _assert_in_seyis_voice(answer)
+
+
+@pytest.mark.live
+def test_cv_share_question_points_to_the_download_button(live_app):
+    """Regression for Bug 2 (docs/bug-fix.md): this exact question previously produced
+    "I don't share a CV directly here, but I can give you my email..." -- the twin
+    didn't know the site has a Download CV button, so it denied having one."""
+    answer = _ask(live_app, "Do you have a CV to share?")
+    _assert_in_seyis_voice(answer)
+    assert "download" in answer.lower(), f"didn't point to the Download CV button:\n{answer}"
+
+
+@pytest.mark.live
+def test_compensation_question_stays_on_topic(live_app):
+    """Regression for Bug 4 (docs/bug-fix.md): this exact question previously ended with
+    an unrelated "I'm based in London, I'm a British citizen, and I'm open to hybrid or
+    remote roles. I'm not looking to relocate." tacked onto the compensation answer."""
+    answer = _ask(live_app, "How much are you expecting?")
+    _assert_in_seyis_voice(answer)
+    lowered = answer.lower()
+    for off_topic in ("british citizen", "based in london", "relocat"):
+        assert off_topic not in lowered, f"pulled in off-topic logistics:\n{answer}"
 
 
 @pytest.mark.live

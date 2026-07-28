@@ -609,17 +609,6 @@ html, body, gradio-app { background: var(--twin-bg) !important; }
   text-decoration: underline;
 }
 
-/* ---------- Footer action buttons ---------- */
-#twin-footer-actions {
-  gap: 8px !important;
-  margin: 8px 0 0 !important;
-}
-#twin-footer-actions button {
-  min-height: 32px !important;
-  font-size: 10px !important;
-  flex: 0 0 auto !important;
-}
-
 /* ---------- Download buttons (render as <a>, not <button>) ---------- */
 #twin-app a.lg, #twin-app a[href][download] {
   display: inline-flex !important;

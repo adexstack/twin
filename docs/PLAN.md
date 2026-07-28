@@ -63,10 +63,9 @@ Display:
 
 * LinkedIn
 * GitHub
-* Download CV
-* Contact Seyi
 
-LinkedIn and GitHub should remain in the footer as supporting professional links.
+LinkedIn and GitHub should remain in the footer as supporting professional links. Download
+CV and Contact Seyi are available from the header and are not duplicated in the footer.
 
 ---
 

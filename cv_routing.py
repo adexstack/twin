@@ -147,6 +147,7 @@ AI_LLM_PATTERNS: tuple[str, ...] = (
 
 PRINCIPAL_QE_PATTERNS: tuple[str, ...] = (
     r"\bprincipal test engineer\b",
+    r"\btest engineer\b",
     r"\btest lead\b",
     r"\bqa lead\b",
     r"\btest architect\b",

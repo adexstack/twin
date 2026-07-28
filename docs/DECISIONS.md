@@ -51,6 +51,17 @@ Add only durable, non-obvious choices. Format:
   `test_prompt_may_offer_personal_email_to_interested_visitors` to assert the new
   behaviour instead of the old one — outside PLAN.md scope, fixed to keep the baseline
   suite green before Slice 1 verification
+- 2026-07-28 — Low-signal/no-match CV recommendations now default to the Principal
+  Quality Engineering CV (was the AI/LLM CV) — owner rule (Bug 5, `docs/bug-fix.md`):
+  "when unsure, always make Principal Quality Engineering CV the default"; also added a
+  bare `test engineer` keyword to `cv_routing.PRINCIPAL_QE_PATTERNS` so an unqualified
+  "Test Engineer" title classifies directly instead of falling through to this default —
+  `docs/PLAN.md` section 4/8, `cv_routing.py`
+- 2026-07-28 — Removed the footer's "Download CV" and "Contact Seyi" buttons (owner
+  instruction) — they remain available from the header, so no recruiter action is lost;
+  updated `docs/PLAN.md` section 2's footer UI placement to match (footer now lists only
+  LinkedIn/GitHub) since it previously prescribed the removed buttons — `app.py`,
+  `styles.py`, `docs/PLAN.md` section 2
 
 ---
 

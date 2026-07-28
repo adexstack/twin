@@ -42,6 +42,12 @@ class TestInferredRecommendation:
         assert result["alternative"] != result["recommended"]
         assert app.LOW_CONFIDENCE_REASON in result["reason"]
 
+    def test_default_cv_is_principal_qe(self):
+        """Bug 5 (docs/bug-fix.md): the low-signal default recommended the AI/LLM CV;
+        the owner's rule is "when unsure, always make Principal Quality Engineering CV
+        the default"."""
+        assert app.DEFAULT_CV_ID == CVId.PRINCIPAL_QE_CV
+
     def test_ai_llm_classification_surfaces_matched_terms_as_strengths(self):
         result = app.inferred_recommendation(
             classify_intent("RAG evaluation and hallucination testing")

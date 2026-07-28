@@ -471,9 +471,10 @@ DOWNLOAD_PATHS: dict[CVId, str] = {
 }
 
 # No signal strong enough to recommend either CV: docs/PLAN.md section 4 still calls for
-# *a* default recommendation rather than refusing to answer. Arbitrary but deterministic,
-# matching the tie-break `cv_routing.classify_intent` already uses for a genuine HYBRID tie.
-DEFAULT_CV_ID = CVId.AI_LLM_CV
+# *a* default recommendation rather than refusing to answer. Bug 5 (docs/bug-fix.md): a
+# bare "Test Engineer" title fell through to this default and got the AI/LLM CV, when
+# an unlabelled QE-track title should default to the Principal Quality Engineering CV.
+DEFAULT_CV_ID = CVId.PRINCIPAL_QE_CV
 LOW_CONFIDENCE_REASON = (
     "There wasn't enough detail here to identify a strong match, so this is Seyi's "
     "default recommendation. Both CVs are available below, or share a bit more detail "
@@ -764,13 +765,6 @@ if __name__ == "__main__":
                 PRIVACY_NOTE_MARKDOWN, elem_classes=["twin-privacy-note"], sanitize_html=False
             )
             gr.HTML(FOOTER_HTML)
-            with gr.Row(elem_id="twin-footer-actions"):
-                footer_download_btn = gr.Button(
-                    "Download CV", elem_id="twin-footer-download", size="sm", variant="secondary"
-                )
-                footer_contact_btn = gr.Button(
-                    "Contact Seyi", elem_id="twin-footer-contact", size="sm", variant="secondary"
-                )
 
             # Invisible bridge targets only — styles.py's JS forwards real clicks on
             # the footer LinkedIn/GitHub anchors here, since a plain `gr.HTML` anchor
@@ -786,6 +780,38 @@ if __name__ == "__main__":
         # keys client-side (found live: `close_cv_panel`'s single-key dict never hid
         # the panel, and `open_contact_panel`'s two-key dict only applied one of its
         # two updates). Positional tuples have no such ambiguity.
+        #
+        # Bug 3 (docs/bug-fix.md): even with that fix, the Close button could still
+        # visibly do nothing — confirmed live (server-side debug logging) that Python
+        # computes and returns the correct `visible=False` update every time, but the
+        # browser's queued SSE connection back to the client sometimes never delivers it
+        # (network inspection showed `queue/data` intermittently failing while
+        # `queue/join` kept succeeding). `js=` below hides/shows the panel on the client
+        # the instant a button is clicked, independent of that round trip; the Python
+        # handler still runs underneath as before. Each element is looked up
+        # defensively (`if (el)`) since the very first open of a session happens before
+        # Gradio has ever mounted the panel into the DOM.
+        SHOW_CV_PANEL_JS = (
+            "() => { const p = document.getElementById('twin-cv-panel'); "
+            "if (p) p.style.display = 'flex'; "
+            "const c = document.getElementById('twin-contact-panel'); "
+            "if (c) c.style.display = 'none'; }"
+        )
+        HIDE_CV_PANEL_JS = (
+            "() => { const p = document.getElementById('twin-cv-panel'); "
+            "if (p) p.style.display = 'none'; }"
+        )
+        SHOW_CONTACT_PANEL_JS = (
+            "() => { const c = document.getElementById('twin-contact-panel'); "
+            "if (c) c.style.display = 'flex'; "
+            "const p = document.getElementById('twin-cv-panel'); "
+            "if (p) p.style.display = 'none'; }"
+        )
+        HIDE_CONTACT_PANEL_JS = (
+            "() => { const c = document.getElementById('twin-contact-panel'); "
+            "if (c) c.style.display = 'none'; }"
+        )
+
         CV_PANEL_STATE_OUTPUTS = [
             cv_panel_group,
             contact_panel_group,
@@ -944,29 +970,24 @@ if __name__ == "__main__":
             lambda sid: open_cv_panel(sid, "header"),
             inputs=[session_id_state],
             outputs=CV_PANEL_STATE_OUTPUTS,
+            js=SHOW_CV_PANEL_JS,
         )
-        footer_download_btn.click(
-            lambda sid: open_cv_panel(sid, "footer"),
-            inputs=[session_id_state],
-            outputs=CV_PANEL_STATE_OUTPUTS,
-        )
-        cv_close_btn.click(close_cv_panel, outputs=CV_PANEL_STATE_OUTPUTS)
+        cv_close_btn.click(close_cv_panel, outputs=CV_PANEL_STATE_OUTPUTS, js=HIDE_CV_PANEL_JS)
         header_contact_btn.click(
             lambda sid: open_contact_panel(sid, "header"),
             inputs=[session_id_state],
             outputs=CV_PANEL_STATE_OUTPUTS,
-        )
-        footer_contact_btn.click(
-            lambda sid: open_contact_panel(sid, "footer"),
-            inputs=[session_id_state],
-            outputs=CV_PANEL_STATE_OUTPUTS,
+            js=SHOW_CONTACT_PANEL_JS,
         )
         reco_contact_btn.click(
             lambda sid: open_contact_panel(sid, "chat_recommendation"),
             inputs=[session_id_state],
             outputs=CV_PANEL_STATE_OUTPUTS,
+            js=SHOW_CONTACT_PANEL_JS,
         )
-        contact_close_btn.click(close_contact_panel, outputs=CV_PANEL_STATE_OUTPUTS)
+        contact_close_btn.click(
+            close_contact_panel, outputs=CV_PANEL_STATE_OUTPUTS, js=HIDE_CONTACT_PANEL_JS
+        )
 
         cv_pick_ai_llm.click(
             pick_ai_llm, inputs=[session_id_state], outputs=CV_PANEL_OUTPUTS_WITH_CONTEXT

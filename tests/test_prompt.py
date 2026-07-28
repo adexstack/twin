@@ -72,3 +72,33 @@ def test_prompt_may_offer_personal_email_to_interested_visitors():
 def test_prompt_requests_contact_details_only_on_genuine_interest():
     prompt = context.TWIN_SYSTEM_PROMPT.lower()
     assert "only ask a visitor for their email when they have clearly expressed interest" in prompt
+
+
+def test_prompt_forbids_unsolicited_reformat_offers():
+    """Bug 1 (docs/bug-fix.md): a reply about agentic-workflow experience ended with
+    "If you'd like, I can also break this down into: technical examples,
+    interview-ready wording, or how I'd explain it to a hiring manager." The prompt must
+    tell the twin to stop once the question is answered rather than tack that on."""
+    prompt = context.TWIN_SYSTEM_PROMPT.lower()
+    assert "never end a reply by offering to repackage it" in prompt
+    assert "give the complete answer to what was asked, then stop" in prompt
+
+
+def test_prompt_knows_the_site_can_share_a_cv():
+    """Bug 2 (docs/bug-fix.md): asked "Do you have a CV to share?", the twin replied
+    "I don't share a CV directly here" and offered only an email — false, since the site
+    has a Download CV button and a routing flow whose whole purpose is sharing one. The
+    twin didn't know the feature existed, so it denied having it."""
+    prompt = context.TWIN_SYSTEM_PROMPT.lower()
+    assert "download cv" in prompt
+    assert "never say you don't share a cv directly" in prompt
+
+
+def test_prompt_forbids_bundling_unrelated_topics_into_one_answer():
+    """Bug 4 (docs/bug-fix.md): asked "How much are you expecting?", the twin answered
+    compensation correctly but then tacked on "I'm based in London, I'm a British
+    citizen, and I'm open to hybrid or remote roles. I'm not looking to relocate." —
+    true facts, but off-topic filler the visitor never asked about."""
+    prompt = context.TWIN_SYSTEM_PROMPT.lower()
+    assert "stay on the one topic asked about" in prompt
+    assert "citizenship" in prompt and "relocation" in prompt
