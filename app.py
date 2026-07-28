@@ -387,9 +387,9 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
 # leadership, and applied AI experience") was dropped rather than reworded — the
 # expertise chips directly below say the same four things more compactly.
 HEADER_MARKDOWN = """
-# Meet Seyi's Career AI
+# Ask Seyi — Interactive AI Career Portfolio
 
-<p class="twin-role-line">Seyi Adedokun — Principal Quality Engineer / Senior SDET</p>
+<p class="twin-role-line">Explore Seyi’s expertise in AI quality, LLM evaluation, agentic testing, automation and financial crime technology</p>
 <p class="twin-disclosure">An AI representative, not Seyi himself.</p>
 """.strip()
 

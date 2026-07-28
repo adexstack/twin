@@ -6,8 +6,8 @@ PURPLE = "#753991"
 
 EXAMPLES = [
     "How has Seyi led quality engineering teams?",
-    "What is Seyi's experience with test automation?",
-    "What is Seyi's experience with Agentic and Generative AI Testing?",
+    "How has Seyi improved test automation and delivery speed?",
+    "What experience does Seyi have with agentic workflows and generative AI?",
     "Which roles is Seyi currently considering?",
 ]
 
