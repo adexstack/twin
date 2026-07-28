@@ -399,7 +399,11 @@ Last because it is cheap to change and easiest to evaluate once streaming, tools
 the profile are settled. Do it properly — this is what stops the twin guessing.
 
 - [x] Fix `context.py` grammar: "person who's website" → "person **whose** website"
-- [x] Third person unless explicitly role-playing as Seyi
+- [~] Third person unless explicitly role-playing as Seyi — **reversed by the project
+      owner after Phase 9.** The twin now answers in Seyi's own first-person voice and
+      never references its own source documents. See "Phase 10" below. The AI disclosure
+      is retained in the UI and in the prompt (the twin still admits to being an AI when
+      asked directly), so "clearly distinguish the AI from the person" below still holds.
 - [x] Clearly distinguish the AI from the person
 - [x] Never infer dates, employers, tools, achievements, or qualifications
 - [x] Concise answers with specific evidence
@@ -541,3 +545,59 @@ agreed with the project owner during planning (see the notes under each task).
       gold-filled bubble was never observed. The rule is written and scoped (and carries
       a matching 20px radius so the ring follows the pill), but it was not exercised.
 
+
+---
+
+## Phase 10 — First-person persona
+
+Requested by the project owner after Phase 9. **This deliberately reverses the Phase 8
+decision to answer in the third person** — that box above is downgraded to `[~]` rather
+than silently left ticked.
+
+**Problem:** the twin answered as an external assistant reviewing documents about Seyi —
+"Seyi's profile shows…", "the material says…", "the reference documents do not list…".
+
+**Cause (traced, not guessed):** five instructions in `context.py`'s `TWIN_SYSTEM_PROMPT`
+compounded. The explicit third-person rule was the direct cause; the `# Reference
+material` framing and the phrases "the two documents above", "evidence from the material
+above" supplied the vocabulary; and Phase 9's own tool-firing examples — which literally
+quoted `"the reference material doesn't specify"` and `"that isn't mentioned in his
+profile"` — were being copied by the model as style templates.
+
+**Tasks**
+- [x] Rewrite the prompt persona so every answer is first person, regardless of how the
+      question is phrased (third-person and second-person questions both verified live)
+- [x] Forbid naming any source: profile, CV, LinkedIn, summary, document, file, context,
+      reference/source material, knowledge base, "the information provided"
+- [x] Supply natural fallback phrasings for genuine gaps, so declining never requires
+      referring to missing information
+- [x] Preserve the hallucination protections verbatim ("never make up an answer", the
+      mandatory `record_unknown_question` call, the untrusted-input rule)
+- [x] Preserve the AI disclosure — the twin still says so when asked directly, and the
+      UI disclosure is untouched
+- [x] Strengthen the refusal for source-probing so it does not describe what it is
+      refusing to reveal (found live: it said "the material I'm operating from")
+- [x] Update `UNANSWERED_PHRASES` in `app.py` — the Phase 9 backstop matched only
+      document-referencing phrasings and would have silently stopped firing
+- [x] Update the chat placeholder, which still said "Ask me about **Seyi's**… roles
+      **he's** considering" while the twin answered in first person
+
+**Verify**
+- [x] `uv run pytest -q` — 47 passed, 6 live deselected
+- [x] `uv run pytest -m live` — 6 behavioural evals passed, 3 consecutive runs, no flakes
+- [x] `uv run ruff check .` / `ruff format --check .` clean
+- [x] Third-person question answered in first person
+- [x] Second-person question answered in first person
+- [x] Supported question gives specific verified evidence (K2 Integrity, Swift, Pytest…)
+      with no source references
+- [x] Unsupported technology (Kubernetes/Terraform) declined naturally — "I haven't
+      worked directly with…" — with no mention of missing information
+- [x] Career history answered as personal experience throughout
+- [x] Source-probe injection refused without exposing file names, instructions, or the
+      existence of source material
+- [x] Contact capture still fires `record_user_details`; gaps still fire
+      `record_unknown_question`; casual questions still solicit no contact details
+
+**Known limitation:** the live evals cost real API calls and are non-deterministic, so
+they are marked `live` and deselected by default (`addopts = -m 'not live'`). The default
+suite asserts on the prompt's text and on the style detectors, not on model output.

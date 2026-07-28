@@ -67,7 +67,32 @@ HARD_STOP_MESSAGE = (
 # `record_unknown_question` tool — the owner would otherwise never hear about the gap.
 # Matched against the answer with curly apostrophes folded to straight, since the model
 # emits U+2019 and a literal "doesn't" check would miss every real case.
+#
+# Two families of phrasing. The first-person ones are what the twin actually says now that
+# it answers in Seyi's own voice; the document-referencing ones are what it used to say and
+# are kept as a regression net — if the persona ever slips back, the owner still gets told.
 UNANSWERED_PHRASES = (
+    # First-person voice (current)
+    "haven't worked directly with",
+    "have not worked directly with",
+    "haven't worked with",
+    "have not worked with",
+    # Observed live: the model says "haven't worked hands-on with", which the plain
+    # "haven't worked with" substring misses because of the intervening words.
+    "haven't worked hands-on",
+    "have not worked hands-on",
+    "haven't had hands-on",
+    "have not had hands-on",
+    "not one of my core specialisms",
+    "not one of my specialisms",
+    "my closest relevant experience",
+    "rather confirm that detail",
+    "prefer to confirm that detail",
+    "haven't had the chance to work",
+    "isn't something i've worked",
+    "not something i've worked",
+    "i don't know",
+    # Document-referencing voice (pre-persona-change; kept as a regression net)
     "doesn't specify",
     "does not specify",
     "isn't specified",
@@ -79,7 +104,6 @@ UNANSWERED_PHRASES = (
     "don't have information",
     "don't have that information",
     "no information about",
-    "i don't know",
 )
 
 
@@ -375,8 +399,8 @@ EXPERTISE_CHIPS_HTML = "".join(
 )
 
 EMPTY_CHAT_PLACEHOLDER = (
-    "Ask me about Seyi's leadership, automation and AI testing experience, "
-    "or the roles he's considering."
+    "Ask me about my leadership, automation and AI testing experience, "
+    "or the roles I'm considering."
 )
 INPUT_PLACEHOLDER = "Ask a question about Seyi's career…"
 
