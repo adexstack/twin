@@ -34,16 +34,12 @@ next opportunity.
   and agentic workflow validation and observability.
   Led the creation, management, and optimisation of QA processes, test methodologies, 
   automation standards, and quality governance across multiple squads.
-  <!-- NEEDS EVIDENCE: any coaching, mentoring, hiring, or team-transformation
-  responsibilities at K2 Integrity, if applicable -->
 - Swift — Automation Test Lead (November 2022 – November 2024). Led a team of 2 in a
   balanced 50/50 leadership and hands-on role across secure financial messaging and
   cross-border payments platforms. Led the creation, management, and optimisation of QA
   processes, test methodologies, automation standards, and quality governance across
   multiple squads. Continued in a reduced advisory capacity from November 2024 to
   support transition, knowledge transfer, and delivery governance.
-  <!-- NEEDS EVIDENCE: any coaching, mentoring, hiring, or team-transformation
-  responsibilities at Swift, if applicable -->
 
 ## AI and quality-engineering specialisms
 Practical AI quality engineering combined with a traditional QE/SDET foundation:
@@ -69,8 +65,6 @@ Practical AI quality engineering combined with a traditional QE/SDET foundation:
   cloud, ensuring data integrity and platform reliability (Reuters)
 - Validated a trading platform spanning 5,000+ markets across FX, Indices, Equities,
   Commodities, and Bonds (Lloyds Commercial Finance)
-<!-- NEEDS EVIDENCE: any specific defect-escape-rate or test-coverage percentage
-improvements beyond the metrics above, if available -->
 
 ## Technical toolkit
 Languages & frameworks: Python, Pytest, Java, TestNG, Behave, Robot Framework, Cucumber,

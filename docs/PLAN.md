@@ -1,5 +1,11 @@
 # Improvement Plan — Career Digital Twin
 
+> **Status: delivered.** This is the completed recruiter-conversion roadmap, retained as
+> a record of what was specified and why. It is written as instructions to a coding
+> agent, so read it in the past tense — the requirements below describe the app as it
+> now behaves, not outstanding work. `docs/DECISIONS.md` records what was decided along
+> the way.
+
 Source: review the current project implementation and improve with the below plan. 
 
 Implement all in iterative phases, one phase at a time. Each phase should be fully implemented and verified before moving to the next.

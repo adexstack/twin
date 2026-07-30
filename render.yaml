@@ -1,0 +1,29 @@
+# Infrastructure-as-code for the Render deployment.
+#
+# This file documents the service that is already running; it is inert until you
+# connect the repository to Render as a Blueprint. The three secrets are marked
+# `sync: false` so they are set in the Render dashboard and never committed.
+services:
+  - type: web
+    name: career-digital-twin
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: >-
+      curl -LsSf https://astral.sh/uv/install.sh | sh &&
+      . $HOME/.local/bin/env &&
+      uv sync --frozen
+    # `uv run` activates the locked environment; app.py reads $PORT and binds 0.0.0.0.
+    startCommand: uv run python app.py
+    # Gradio serves the app at `/`, so Render's default root check is sufficient.
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12"
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: PUSHOVER_USER
+        sync: false
+      - key: PUSHOVER_TOKEN
+        sync: false

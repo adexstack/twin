@@ -1,3 +1,4 @@
+import inspect
 import json
 import logging
 import os
@@ -64,7 +65,15 @@ _alert_lock = threading.Lock()
 _alert_state: dict[str, dict] = {}
 
 
-def send_rate_limited_alert(category: str, message: str) -> None:
+def send_rate_limited_alert(category: str, message: str) -> bool:
+    """Push `message` unless this category already pushed inside the current window.
+
+    Returns True when the owner has been (or will be) informed — either the push
+    succeeded, or it was suppressed and its count will ride along with the next push in
+    this category. Returns False only when a push was actually attempted and failed, so
+    callers that must report honestly whether the owner was notified can do so. Existing
+    callers that ignore the return value are unaffected.
+    """
     now = time.monotonic()
     with _alert_lock:
         state = _alert_state.get(category)
@@ -73,7 +82,7 @@ def send_rate_limited_alert(category: str, message: str) -> None:
             _alert_state[category] = {"window_start": now, "suppressed": 0}
         else:
             state["suppressed"] += 1
-            return
+            return True
 
     full_message = (
         f"{message} ({suppressed} similar alert(s) suppressed in the prior window)"
@@ -84,6 +93,8 @@ def send_rate_limited_alert(category: str, message: str) -> None:
         push(full_message)
     except requests.RequestException as exc:
         logger.error("Owner alert push failed for category %s: %s", category, exc)
+        return False
+    return True
 
 
 def record_user_details(
@@ -92,8 +103,15 @@ def record_user_details(
     if not EMAIL_PATTERN.match(email):
         logger.warning("Rejected tool-supplied email with invalid format")
         return {"recorded": False, "reason": "invalid email format"}
+    # `name` and `notes` are model-generated from visitor text and are unbounded on the
+    # wire. Truncate before they reach a push. Deliberately not rate-limited: a genuine
+    # recruiter lead must never be dropped, and the contact form is the more likely
+    # flood vector anyway.
     try:
-        push(f"Recording interest from {name} with email {email} and notes {notes}")
+        push(
+            f"Recording interest from {_truncate(name, CONTACT_FIELD_MAX_CHARS)} "
+            f"with email {email} and notes {_truncate(notes, CONTACT_MESSAGE_MAX_CHARS)}"
+        )
     except requests.RequestException as exc:
         logger.error("Pushover notification failed for %s: %s", mask_email(email), exc)
         return {"recorded": False, "reason": "notification service unavailable"}
@@ -154,11 +172,18 @@ def submit_contact_enquiry(
     return {"recorded": True}
 
 
+# Unknown-question pushes carry raw visitor/model text to the owner's lock screen and
+# are trivially triggered on repeat, so they are both truncated and rate-limited. Contact
+# captures above are not — losing a real lead costs more than an extra notification.
+UNKNOWN_QUESTION_MAX_CHARS = 300
+
+
 def record_unknown_question(question: str) -> dict:
-    try:
-        push(f"Recording {question} asked that I couldn't answer")
-    except requests.RequestException as exc:
-        logger.error("Pushover notification failed while recording unknown question: %s", exc)
+    notified = send_rate_limited_alert(
+        "unknown_question",
+        f"Recording {_truncate(question, UNKNOWN_QUESTION_MAX_CHARS)} asked that I couldn't answer",
+    )
+    if not notified:
         return {"recorded": False, "reason": "notification service unavailable"}
     return {"recorded": True}
 
@@ -167,17 +192,23 @@ def notify_unanswered_question(question: str) -> None:
     """Backstop for when the model answers "I don't know" without calling
     `record_unknown_question` itself. Deliberately not a parameter on that tool: the
     model must not be able to see or set the difference between the two paths."""
-    try:
-        push(f"Unanswered (not self-reported by the twin): {question}")
-    except requests.RequestException as exc:
-        logger.error("Pushover notification failed for unanswered-question backstop: %s", exc)
+    send_rate_limited_alert(
+        "unanswered_backstop",
+        "Unanswered (not self-reported by the twin): "
+        f"{_truncate(question, UNKNOWN_QUESTION_MAX_CHARS)}",
+    )
 
 
 record_user_details_json = {
     "name": "record_user_details",
     "description": (
-        "Use this tool to record that a user is interested in being in touch "
-        "and provided an email address"
+        "Record that a visitor is interested in being in touch AND has already given "
+        "you their own email address in the conversation. The email argument is "
+        "mandatory and must be the visitor's real address, quoted exactly as they "
+        "wrote it. Never call this tool with a missing, empty, guessed, or placeholder "
+        "email. In particular, do not call it when the visitor is asking for Seyi's "
+        "contact details rather than supplying their own — in that case just answer "
+        "them, and ask for their address if you want to follow up."
     ),
     "parameters": {
         "type": "object",
@@ -246,7 +277,46 @@ def handle_tool_calls(tool_calls: list[dict]) -> list[dict]:
             continue
         logger.info("Tool called: %s", tool_name)
         tool = tool_map.get(tool_name)
-        result = tool(**arguments) if tool else {"error": f"Unknown tool: {tool_name}"}
+        if tool is None:
+            results.append(
+                {
+                    "role": "tool",
+                    "content": json.dumps({"error": f"Unknown tool: {tool_name}"}),
+                    "tool_call_id": tool_call["id"],
+                }
+            )
+            continue
+
+        # Models do violate a schema's `required` list -- most often by calling
+        # `record_user_details` when a visitor asks for *Seyi's* contact details, where
+        # there is no visitor email to pass. Binding first turns that into a tool result
+        # the model can recover from on the next round, rather than a TypeError that
+        # escapes to `chat()` and replaces the whole answer with an error message.
+        # Deliberately validates the call shape only, so a genuine failure inside the
+        # tool body still propagates.
+        try:
+            inspect.signature(tool).bind(**arguments)
+        except TypeError as exc:
+            logger.warning("Rejected malformed tool-call arguments for %s: %s", tool_name, exc)
+            results.append(
+                {
+                    "role": "tool",
+                    "content": json.dumps(
+                        {
+                            "recorded": False,
+                            "reason": (
+                                "invalid arguments — do not retry this tool call. If you "
+                                "need the visitor's email address, ask them for it in your "
+                                "reply instead of calling the tool."
+                            ),
+                        }
+                    ),
+                    "tool_call_id": tool_call["id"],
+                }
+            )
+            continue
+
+        result = tool(**arguments)
         results.append(
             {"role": "tool", "content": json.dumps(result), "tool_call_id": tool_call["id"]}
         )

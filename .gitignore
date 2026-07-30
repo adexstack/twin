@@ -44,4 +44,26 @@ pytest.xml
 # Operating system files
 .DS_Store
 Thumbs.db
+._*
+
+# Claude Code local state
+# Previously matched only by machine-local rules (~/.config/git/ignore and
+# .git/info/exclude), neither of which travels with a clone or a CI checkout.
+.claude/settings.local.json
+.claude/*.local.json
+.claude/*.lock
+.claude/scheduled_tasks.*
+
+# Gradio runtime artifacts
+.gradio/
+flagged/
+gradio_cached_examples/
+
+# Toolchain and local environment
+.python-version
+.ipynb_checkpoints/
+.envrc
+.direnv/
+*.pem
+*.key
 

@@ -3,18 +3,23 @@
 This is the operating guide for the maintenance roadmap. `docs/PLAN.md` defines the
 product; this file defines how Claude Code executes it without repeated approval pauses.
 
+> **If you have cloned this repository, read this first.** The workflow below describes
+> how *this* project was built, on the owner's own machine. It is documentation, not a
+> recommendation to run an agent unsupervised in your own checkout. Nothing here is
+> required to run, test, or deploy the app — see the README for that.
+
 ## What YOLO means here
 
-Start Claude Code in a trusted checkout with:
+The permission-skipping mode below removes tool-approval prompts. Anthropic labels it
+dangerous for good reason: an agent running under it can edit and delete files without
+asking. Use it only in a repository you trust, with a clean working tree you can restore
+from, and treat the deny rules in `.claude/settings.json` as guardrails rather than as a
+substitute for review. The committed settings deliberately do **not** enable it by
+default, so a fresh clone does not inherit it — it is opted into per session:
 
 ```bash
 claude --dangerously-skip-permissions
 ```
-
-The project settings also select `bypassPermissions` by default. Anthropic labels this
-mode dangerous because tool prompts are skipped. Use it only in this repository, inspect
-the working tree first, and rely on the deny rules in `.claude/settings.json` as
-guardrails—not as a substitute for backups or review.
 
 YOLO mode authorises autonomous **local** implementation:
 

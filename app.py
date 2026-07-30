@@ -6,10 +6,12 @@ PROCESS_START_TIME = time.monotonic()
 
 import json
 import logging
+import os
 import queue
 import threading
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 
 import gradio as gr
@@ -22,6 +24,7 @@ from openai import (
     OpenAI,
     RateLimitError,
 )
+from openai.types.chat.chat_completion_chunk import ChoiceDeltaToolCall
 
 import analytics
 from context import TWIN_SYSTEM_PROMPT
@@ -49,9 +52,23 @@ load_dotenv(override=True)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
-MODEL_NAME = "gpt-5.4-mini"
+MODEL_NAME = os.getenv("TWIN_MODEL_NAME", "gpt-5.4-mini")
 MAX_TOOL_ROUNDS = 3
 THINKING_STATUS = "Seyi's AI twin is reviewing your question…"
+
+# Cost and abuse ceilings. This is an unauthenticated public endpoint, and `history` is
+# client-supplied — Gradio round-trips the chatbot value through the browser, so a
+# scripted caller can post an arbitrarily long one. Without these, a single caller can
+# drive unbounded OpenAI spend. Recruiter questions are short; these limits are far above
+# any genuine use and exist only to bound the worst case.
+MAX_MESSAGE_CHARS = 4_000
+MAX_HISTORY_MESSAGES = 40
+MAX_HISTORY_CHARS = 24_000
+MAX_RESPONSE_TOKENS = 1_200
+TRUNCATION_NOTICE = (
+    "Sorry, that message is longer than I can take in one go. Could you shorten it, or "
+    "paste just the most relevant part of the job description?"
+)
 
 # (seconds since request start, message) — only fires while no content has been yielded
 # yet; once real tokens start streaming, perceived latency is already solved.
@@ -124,6 +141,25 @@ def _looks_unanswered(answer: str) -> bool:
     return any(phrase in normalised for phrase in UNANSWERED_PHRASES)
 
 
+def _trim_history(history: list[dict] | None) -> list[dict]:
+    """Bound the client-supplied conversation history before it reaches the model.
+
+    `history` arrives from the browser, so its length is attacker-controlled. Keep the
+    most recent turns (the ones that carry context) and drop the oldest until both the
+    message count and the total character budget are satisfied. Returns a new list; the
+    caller's history is never mutated, so the visible chat transcript is unaffected.
+    """
+    if not history:
+        return []
+
+    trimmed = list(history[-MAX_HISTORY_MESSAGES:])
+    total = sum(len(str(entry.get("content", ""))) for entry in trimmed)
+    while trimmed and total > MAX_HISTORY_CHARS:
+        total -= len(str(trimmed[0].get("content", "")))
+        trimmed.pop(0)
+    return trimmed
+
+
 openai = OpenAI(
     timeout=httpx.Timeout(timeout=40.0, connect=5.0, read=30.0, write=10.0),
     max_retries=1,
@@ -143,7 +179,9 @@ class _ToolCallBuffer:
     arguments: str = field(default="")
 
 
-def _accumulate_tool_call_deltas(buffers: dict[int, _ToolCallBuffer], deltas) -> None:
+def _accumulate_tool_call_deltas(
+    buffers: dict[int, _ToolCallBuffer], deltas: Iterable[ChoiceDeltaToolCall]
+) -> None:
     """Merge one streamed chunk's tool-call fragments into the running buffers,
     keyed by index since name/arguments/id each arrive split across many chunks."""
     for delta in deltas:
@@ -168,7 +206,11 @@ def _finalize_tool_calls(buffers: dict[int, _ToolCallBuffer]) -> list[dict]:
     ]
 
 
-def _pump_stream(stream_cm, chunk_queue: "queue.Queue", stop_event: threading.Event) -> None:
+def _pump_stream(
+    stream_cm: AbstractContextManager,
+    chunk_queue: "queue.Queue[tuple[str, object]]",
+    stop_event: threading.Event,
+) -> None:
     """Reads one round's stream on a background thread and relays it through a queue.
 
     A plain `for chunk in stream` blocks on the socket read with no way to interrupt it
@@ -189,6 +231,16 @@ def _pump_stream(stream_cm, chunk_queue: "queue.Queue", stop_event: threading.Ev
 
 def chat(message: str, history: list[dict]) -> Iterator[str]:
     global _served_first_request
+    # Reject oversized input before any billable work happens. Doing this ahead of the
+    # metrics block keeps a rejected request out of the latency statistics entirely.
+    if message and len(message) > MAX_MESSAGE_CHARS:
+        logger.info(
+            "chat_rejected %s",
+            json.dumps({"reason": "message_too_long", "length": len(message)}),
+        )
+        yield TRUNCATION_NOTICE
+        return
+
     request_start = time.monotonic()
     is_cold_start = not _served_first_request
     _served_first_request = True
@@ -223,7 +275,7 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
     hard_stop_seconds = HARD_STOP_SECONDS + (COLD_START_GRACE_SECONDS if is_cold_start else 0.0)
     escalation_stage = 0
 
-    messages = system + history + [{"role": "user", "content": message}]
+    messages = system + _trim_history(history) + [{"role": "user", "content": message}]
     yield THINKING_STATUS
     accumulated_text = ""
     try:
@@ -234,7 +286,11 @@ def chat(message: str, history: list[dict]) -> Iterator[str]:
             finish_reason = None
 
             stream_cm = openai.chat.completions.create(
-                model=MODEL_NAME, messages=messages, tools=tools, stream=True
+                model=MODEL_NAME,
+                messages=messages,
+                tools=tools,
+                stream=True,
+                max_completion_tokens=MAX_RESPONSE_TOKENS,
             )
             chunk_queue: queue.Queue = queue.Queue()
             stop_event = threading.Event()
@@ -471,7 +527,7 @@ DOWNLOAD_PATHS: dict[CVId, str] = {
 }
 
 # No signal strong enough to recommend either CV: docs/PLAN.md section 4 still calls for
-# *a* default recommendation rather than refusing to answer. Bug 5 (docs/bug-fix.md): a
+# *a* default recommendation rather than refusing to answer. Bug 5 (owner-reported): a
 # bare "Test Engineer" title fell through to this default and got the AI/LLM CV, when
 # an unlabelled QE-track title should default to the Principal Quality Engineering CV.
 DEFAULT_CV_ID = CVId.PRINCIPAL_QE_CV
@@ -585,14 +641,19 @@ def job_description_selection(jd_text: str) -> dict:
 def contextual_recommendation(chat_history: list[dict] | None) -> dict | None:
     """PLAN section 6's conversational intent inference: a lightweight, always-visible-
     alternative recommendation surfaced under the chat itself, entirely from our own
-    deterministic classifier — the model is never asked to name a CV or file."""
+    deterministic classifier — the model is never asked to name a CV or file.
+
+    Returns None when there is nothing to recommend on (no user message yet, or no
+    routing signal in the latest one). Carries `step: "result"` so callers can pass the
+    payload straight to `_download_context`/`_emit_cv_recommended`.
+    """
     message = _last_user_message(chat_history)
     if not message:
         return None
     result = classify_intent(message)
     if result.classification == Classification.UNKNOWN:
         return None
-    return inferred_recommendation(result)
+    return {"step": "result", **inferred_recommendation(result)}
 
 
 def _download_context(state: dict, source: str) -> dict:
@@ -781,7 +842,7 @@ if __name__ == "__main__":
         # the panel, and `open_contact_panel`'s two-key dict only applied one of its
         # two updates). Positional tuples have no such ambiguity.
         #
-        # Bug 3 (docs/bug-fix.md): even with that fix, the Close button could still
+        # Bug 3 (owner-reported): even with that fix, the Close button could still
         # visibly do nothing — confirmed live (server-side debug logging) that Python
         # computes and returns the correct `visible=False` update every time, but the
         # browser's queued SSE connection back to the client sometimes never delivers it
@@ -825,7 +886,9 @@ if __name__ == "__main__":
             cv_download_alternative,
         ]
 
-        def _to_outputs(components: list, partial: dict) -> tuple:
+        def _to_outputs(
+            components: list[gr.components.Component], partial: dict
+        ) -> tuple[dict, ...]:
             return tuple(partial.get(component, gr.update()) for component in components)
 
         def _reset_cv_steps(extra: dict | None = None) -> dict:
@@ -1039,30 +1102,20 @@ if __name__ == "__main__":
             chat_history: list[dict], session_id: str, last_analysed: str
         ) -> tuple:
             message = _last_user_message(chat_history)
-            if not message:
+            reco = contextual_recommendation(chat_history)
+            if reco is None:
+                # Nothing to show: either no user message yet, or no routing signal in the
+                # latest one. `message or last_analysed` preserves the distinction — an
+                # empty history must not clear what was last analysed.
                 updates = _to_outputs(RECO_OUTPUTS, {reco_panel_group: gr.update(visible=False)})
-                return (*updates, {}, last_analysed)
+                return (*updates, {}, message or last_analysed)
 
-            result = classify_intent(message)
-            if result.classification == Classification.UNKNOWN:
-                updates = _to_outputs(RECO_OUTPUTS, {reco_panel_group: gr.update(visible=False)})
-                return (*updates, {}, message)
-
-            reco = inferred_recommendation(result)
             # Only fire once per genuinely new user message, not once per streamed
             # token — the chatbot's value (and this `.change()` event) mutates on
             # every chunk of the assistant's reply while the user's own last message
             # stays the same for the whole turn.
             if message != last_analysed:
-                analytics.track_event(
-                    "cv_recommended",
-                    session_id=session_id,
-                    source="conversation",
-                    classification=reco["classification"],
-                    confidence_band=reco["confidence_band"],
-                    recommended_cv=reco["recommended"].value,
-                    alternative_cv=reco["alternative"].value,
-                )
+                _emit_cv_recommended(reco, session_id, "conversation")
             updates = _to_outputs(
                 RECO_OUTPUTS,
                 {
@@ -1079,12 +1132,7 @@ if __name__ == "__main__":
                     ),
                 },
             )
-            context = {
-                "recommended": reco["recommended"].value,
-                "alternative": reco["alternative"].value,
-                "source": "conversation",
-            }
-            return (*updates, context, message)
+            return (*updates, _download_context(reco, "conversation"), message)
 
         twin_chatbot.change(
             on_chat_history_change,
@@ -1112,7 +1160,14 @@ if __name__ == "__main__":
             contact_message,
         ]
 
-        def on_contact_submit(name, email, role_title, company, job_description, message) -> tuple:
+        def on_contact_submit(
+            name: str,
+            email: str,
+            role_title: str,
+            company: str,
+            job_description: str,
+            message: str,
+        ) -> tuple[dict, ...]:
             result = submit_contact_enquiry(
                 email=email or "",
                 name=name or "",
@@ -1157,4 +1212,18 @@ if __name__ == "__main__":
             outputs=CONTACT_FORM_OUTPUTS,
         )
 
-    demo.launch(css=CSS, js=JS, theme=gr.themes.Base())
+    # Gradio's default is one concurrent request process-wide with an unbounded queue,
+    # so a handful of slow clients can starve real recruiters indefinitely. Allow a few
+    # in flight and reject rather than endlessly enqueue once the backlog is full.
+    demo.queue(max_size=32, default_concurrency_limit=4)
+
+    # Bind explicitly rather than relying on GRADIO_SERVER_NAME/GRADIO_SERVER_PORT being
+    # set in the host dashboard: Render (and most PaaS) inject `PORT`, which Gradio does
+    # not read, and default to 127.0.0.1 — unreachable from outside the container.
+    demo.launch(
+        css=CSS,
+        js=JS,
+        theme=gr.themes.Base(),
+        server_name=os.getenv("GRADIO_SERVER_NAME", "0.0.0.0"),  # noqa: S104
+        server_port=int(os.getenv("PORT", os.getenv("GRADIO_SERVER_PORT", "7860"))),
+    )

@@ -8,8 +8,10 @@ Owns the two controlled facts the rest of the app must never improvise:
 
 The language model is never trusted with a file path, a URL, or a raw file selection —
 per `docs/PLAN.md` section 10, it may only ever see/return the four controlled
-classification values, a confidence score, and a short explanation. This module is pure
-and side-effect free so it can be unit tested without hitting the network or the model.
+classification values, a confidence score, and a short explanation. Classification itself
+is pure, so it can be unit tested without hitting the network or the model. The only
+side effect in this module is the per-process scratch directory created below for
+friendly-named download copies.
 """
 
 import re

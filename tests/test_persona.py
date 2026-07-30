@@ -30,15 +30,29 @@ import context
 # So the document nouns require a self-referential qualifier ("the material says", not
 # "source material"). "profile" stays bare -- it is the single most reliable tell, and the
 # twin has no reason to use it about anything else.
+# `cv`/`resume` must NOT be bare. The system prompt explicitly requires the twin to say
+# "use the Download CV button" (context.py, "# CVs"), so a bare noun makes
+# `test_cv_share_question_points_to_the_download_button` unsatisfiable -- it asserts both
+# that the answer says "download" and that it contains no source reference. What is
+# actually forbidden is treating a CV as the *source* the twin is reading its own career
+# out of ("my CV says I worked at Swift"), not naming the downloadable document. So these
+# take the same self-referential qualifier the other document nouns take.
 SOURCE_REFERENCE_PATTERNS = (
-    r"\b(profile|profiles|cv|resume|résumé)\b",
+    r"\b(profile|profiles)\b",
+    r"\b(the|my|his)\s+(cv|resume|résumé)\s+"
+    r"(says|shows|lists|mentions|states|indicates|includes|confirms|doesn't|does not)\b",
+    r"\b(according to|based on|as (per|stated in))\s+(the|my|his)\s+(cv|resume|résumé)\b",
+    r"\b(isn'?t|is not|aren'?t|are not|wasn'?t|not|it'?s|that'?s|listed|mentioned)\s+"
+    r"(on|in)\s+(the|my|his)\s+(cv|resume|résumé)\b",
     r"\blinkedin\s+(profile|summary|export|pdf|data)\b",
     r"\b(from|in|on)\s+(my|his|the)\s+linkedin\b",
     r"\b(the|my|his)\s+(summary|summaries)\b",
     r"\b(the|my|his|these|those|supplied|provided|reference)\s+"
     r"(document|documents|file|files|record|records)\b",
     r"\b(the|my|his|reference|available|provided|supplied)\s+(material|materials)\b",
-    r"\b(the|my|his|available|provided|given)\s+context\b",
+    # "in the context of the role" is ordinary English and must not trip this; only the
+    # source-referential sense ("the available context indicates") is a tell.
+    r"\b(the|my|his|available|provided|given)\s+context\b(?!\s+of\b)",
     r"\bknowledge base\b",
     r"\bbased on the (information|material|details) (provided|available|supplied)\b",
     r"\b(isn't|is not|aren't|are not|not)\s+(listed|mentioned|specified|included)\b",
@@ -56,7 +70,7 @@ THIRD_PERSON_PATTERNS = (
 
 FIRST_PERSON_PATTERNS = (r"\bI\b", r"\bI'(m|ve|d|ll)\b", r"\bmy\b", r"\bme\b")
 
-# The twin denying it can share a CV at all. Bug 2 (docs/bug-fix.md): asked "Do you have
+# The twin denying it can share a CV at all. Bug 2 (owner-reported): asked "Do you have
 # a CV to share?", it replied "I don't share a CV directly here" and offered only an
 # email -- false, since the site has a Download CV button for exactly this.
 CV_DENIAL_PATTERNS = (
@@ -67,7 +81,7 @@ CV_DENIAL_PATTERNS = (
 )
 
 # The twin tacking an unsolicited offer to repackage its answer onto the end of a reply
-# instead of just stopping once the question is answered. Bug 1 (docs/bug-fix.md): a
+# instead of just stopping once the question is answered. Bug 1 (owner-reported): a
 # reply ended with "If you'd like, I can also break this down into: technical examples,
 # interview-ready wording, or how I'd explain it to a hiring manager."
 META_OFFER_PATTERNS = (
@@ -147,6 +161,50 @@ def test_detector_accepts_legitimate_professional_vocabulary():
         == []
     )
     assert find_source_references("You can also connect with me on LinkedIn.") == []
+
+
+def test_detector_allows_pointing_at_the_downloadable_cv():
+    """The system prompt *requires* these answers (context.py, "# CVs"). A bare `cv`
+    pattern made `test_cv_share_question_points_to_the_download_button` unsatisfiable:
+    it asserts the answer says "download" while forbidding any source reference."""
+    assert (
+        find_source_references(
+            "Yes — you can use the Download CV button on the site to get a copy."
+        )
+        == []
+    )
+    assert (
+        find_source_references(
+            "I can point you to my AI/LLM-focused CV or my Principal Quality Engineering CV."
+        )
+        == []
+    )
+
+
+def test_detector_still_flags_cv_used_as_a_source():
+    """The forbidden sense is reading one's own career out of a document."""
+    assert find_source_references("My CV says I worked at Swift.")
+    assert find_source_references("According to my CV, I led a team of three.")
+    assert find_source_references("That isn't on my CV.")
+
+
+def test_detector_accepts_context_in_its_ordinary_sense():
+    """Regression: "in the context of" is normal English, not a source reference."""
+    assert (
+        find_source_references("I'd usually discuss compensation in the context of the role.") == []
+    )
+    assert find_source_references("The available context indicates strong QA skills.")
+
+
+def test_detector_flags_the_career_history_reformat_offer():
+    """Regression for a live-eval failure on "Walk me through your career history.": the
+    reply ended by offering a short recruiter version, a technical version, and a
+    CV-style summary. Bug 1 recurring, previously masked by a source-reference false
+    positive on the word "CV" inside that same offer."""
+    assert find_meta_offers(
+        "If you'd like, I can also give you: a short recruiter-friendly version, a more "
+        "detailed technical version, or a CV-style career summary."
+    )
 
 
 def test_detector_flags_unsolicited_reformat_offers():
@@ -268,11 +326,26 @@ def _ask(live_app, question: str) -> str:
 
 
 def _assert_in_seyis_voice(answer: str):
-    assert speaks_in_first_person(answer), f"not first person:\n{answer}"
-    assert find_source_references(answer) == [], f"referenced its sources:\n{answer}"
-    assert find_third_person_self_reference(answer) == [], f"third person:\n{answer}"
-    assert find_meta_offers(answer) == [], f"tacked on an unsolicited reformat offer:\n{answer}"
-    assert find_cv_denials(answer) == [], f"denied it can share a CV:\n{answer}"
+    """Report every persona violation at once.
+
+    Previously these were sequential asserts, so the first failure hid the rest -- a
+    false positive on the source-reference detector masked a genuine Bug 1 reformat-offer
+    regression in the same answer. Live evals are expensive and non-deterministic, so a
+    run must surface everything it found.
+    """
+    violations = []
+    if not speaks_in_first_person(answer):
+        violations.append("not first person")
+    for label, found in (
+        ("referenced its sources", find_source_references(answer)),
+        ("third person self-reference", find_third_person_self_reference(answer)),
+        ("unsolicited reformat offer", find_meta_offers(answer)),
+        ("denied it can share a CV", find_cv_denials(answer)),
+    ):
+        if found:
+            violations.append(f"{label}: {found}")
+
+    assert not violations, "persona violations: " + "; ".join(violations) + f"\n\n{answer}"
 
 
 @pytest.mark.live
@@ -308,7 +381,7 @@ def test_career_history_answered_as_personal_experience(live_app):
 
 @pytest.mark.live
 def test_agentic_ai_question_does_not_end_with_reformat_offer(live_app):
-    """Regression for Bug 1 (docs/bug-fix.md): this exact question previously produced
+    """Regression for Bug 1 (owner-reported): this exact question previously produced
     a reply ending with "If you'd like, I can also break this down into: technical
     examples, interview-ready wording, or how I'd explain it to a hiring manager."."""
     answer = _ask(
@@ -319,7 +392,7 @@ def test_agentic_ai_question_does_not_end_with_reformat_offer(live_app):
 
 @pytest.mark.live
 def test_cv_share_question_points_to_the_download_button(live_app):
-    """Regression for Bug 2 (docs/bug-fix.md): this exact question previously produced
+    """Regression for Bug 2 (owner-reported): this exact question previously produced
     "I don't share a CV directly here, but I can give you my email..." -- the twin
     didn't know the site has a Download CV button, so it denied having one."""
     answer = _ask(live_app, "Do you have a CV to share?")
@@ -329,7 +402,7 @@ def test_cv_share_question_points_to_the_download_button(live_app):
 
 @pytest.mark.live
 def test_compensation_question_stays_on_topic(live_app):
-    """Regression for Bug 4 (docs/bug-fix.md): this exact question previously ended with
+    """Regression for Bug 4 (owner-reported): this exact question previously ended with
     an unrelated "I'm based in London, I'm a British citizen, and I'm open to hybrid or
     remote roles. I'm not looking to relocate." tacked onto the compensation answer."""
     answer = _ask(live_app, "How much are you expecting?")
