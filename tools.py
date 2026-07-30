@@ -1,3 +1,4 @@
+import inspect
 import json
 import logging
 import os
@@ -201,8 +202,13 @@ def notify_unanswered_question(question: str) -> None:
 record_user_details_json = {
     "name": "record_user_details",
     "description": (
-        "Use this tool to record that a user is interested in being in touch "
-        "and provided an email address"
+        "Record that a visitor is interested in being in touch AND has already given "
+        "you their own email address in the conversation. The email argument is "
+        "mandatory and must be the visitor's real address, quoted exactly as they "
+        "wrote it. Never call this tool with a missing, empty, guessed, or placeholder "
+        "email. In particular, do not call it when the visitor is asking for Seyi's "
+        "contact details rather than supplying their own — in that case just answer "
+        "them, and ask for their address if you want to follow up."
     ),
     "parameters": {
         "type": "object",
@@ -271,7 +277,46 @@ def handle_tool_calls(tool_calls: list[dict]) -> list[dict]:
             continue
         logger.info("Tool called: %s", tool_name)
         tool = tool_map.get(tool_name)
-        result = tool(**arguments) if tool else {"error": f"Unknown tool: {tool_name}"}
+        if tool is None:
+            results.append(
+                {
+                    "role": "tool",
+                    "content": json.dumps({"error": f"Unknown tool: {tool_name}"}),
+                    "tool_call_id": tool_call["id"],
+                }
+            )
+            continue
+
+        # Models do violate a schema's `required` list -- most often by calling
+        # `record_user_details` when a visitor asks for *Seyi's* contact details, where
+        # there is no visitor email to pass. Binding first turns that into a tool result
+        # the model can recover from on the next round, rather than a TypeError that
+        # escapes to `chat()` and replaces the whole answer with an error message.
+        # Deliberately validates the call shape only, so a genuine failure inside the
+        # tool body still propagates.
+        try:
+            inspect.signature(tool).bind(**arguments)
+        except TypeError as exc:
+            logger.warning("Rejected malformed tool-call arguments for %s: %s", tool_name, exc)
+            results.append(
+                {
+                    "role": "tool",
+                    "content": json.dumps(
+                        {
+                            "recorded": False,
+                            "reason": (
+                                "invalid arguments — do not retry this tool call. If you "
+                                "need the visitor's email address, ask them for it in your "
+                                "reply instead of calling the tool."
+                            ),
+                        }
+                    ),
+                    "tool_call_id": tool_call["id"],
+                }
+            )
+            continue
+
+        result = tool(**arguments)
         results.append(
             {"role": "tool", "content": json.dumps(result), "tool_call_id": tool_call["id"]}
         )

@@ -65,6 +65,24 @@ Add only durable, non-obvious choices. Format:
 
 ## Pre-publication decisions (2026-07-30)
 
+- 2026-07-30 — `handle_tool_calls` now binds arguments against the tool's signature
+  before calling it, returning a `{"recorded": False, "reason": ...}` tool result on a
+  mismatch instead of letting `TypeError` escape. Root cause of the owner-reported "Can I
+  have your contact?" failure: the visitor is asking for Seyi's details and has given no
+  email, so the model called `record_user_details` with the required `email` missing;
+  `tool(**arguments)` raised, `chat()`'s catch-all turned it into
+  `FRIENDLY_ERROR_MESSAGE`, and the visitor lost the whole answer. Binding is validated
+  separately from execution so a genuine failure inside a tool body still propagates
+  rather than being mislabelled as bad arguments — `tools.py`,
+  `tests/test_tool_arguments.py`
+- 2026-07-30 — Paired that defensive fix with the actual trigger: the tool description
+  and system prompt both treated "wants to get in touch" as sufficient reason to record
+  details, without distinguishing a visitor *asking for* Seyi's contact from one
+  *supplying* their own. Both now state that the email is mandatory, must be quoted from
+  what the visitor wrote, and that a request for Seyi's details is answered directly with
+  no tool call. The defensive fix alone would have left the model burning a wasted round
+  on every such question — `tools.py`, `context.py`
+
 - 2026-07-30 — Deleted `docs/bug-fix.md` and its screenshot attachment ahead of making
   the repository public — the file was raw working notes that advertised two then-open
   defects and contained draft salary-negotiation wording. The five bugs it recorded are
