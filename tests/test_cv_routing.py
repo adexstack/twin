@@ -90,7 +90,7 @@ class TestClassifyIntentLabelledDataset:
         assert result.classification == expected
 
     def test_bare_test_engineer_title_classifies_as_principal_qe(self):
-        """Bug 5 (docs/bug-fix.md): "Test Engineer" (no "Principal") fell through to
+        """Bug 5 (owner-reported): "Test Engineer" (no "Principal") fell through to
         UNKNOWN and got the AI/LLM CV as the low-signal default, when a QE-track title
         should be recognised as Principal Quality Engineering directly."""
         result = classify_intent("Test Engineer")

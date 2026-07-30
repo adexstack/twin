@@ -56,7 +56,7 @@ THIRD_PERSON_PATTERNS = (
 
 FIRST_PERSON_PATTERNS = (r"\bI\b", r"\bI'(m|ve|d|ll)\b", r"\bmy\b", r"\bme\b")
 
-# The twin denying it can share a CV at all. Bug 2 (docs/bug-fix.md): asked "Do you have
+# The twin denying it can share a CV at all. Bug 2 (owner-reported): asked "Do you have
 # a CV to share?", it replied "I don't share a CV directly here" and offered only an
 # email -- false, since the site has a Download CV button for exactly this.
 CV_DENIAL_PATTERNS = (
@@ -67,7 +67,7 @@ CV_DENIAL_PATTERNS = (
 )
 
 # The twin tacking an unsolicited offer to repackage its answer onto the end of a reply
-# instead of just stopping once the question is answered. Bug 1 (docs/bug-fix.md): a
+# instead of just stopping once the question is answered. Bug 1 (owner-reported): a
 # reply ended with "If you'd like, I can also break this down into: technical examples,
 # interview-ready wording, or how I'd explain it to a hiring manager."
 META_OFFER_PATTERNS = (
@@ -308,7 +308,7 @@ def test_career_history_answered_as_personal_experience(live_app):
 
 @pytest.mark.live
 def test_agentic_ai_question_does_not_end_with_reformat_offer(live_app):
-    """Regression for Bug 1 (docs/bug-fix.md): this exact question previously produced
+    """Regression for Bug 1 (owner-reported): this exact question previously produced
     a reply ending with "If you'd like, I can also break this down into: technical
     examples, interview-ready wording, or how I'd explain it to a hiring manager."."""
     answer = _ask(
@@ -319,7 +319,7 @@ def test_agentic_ai_question_does_not_end_with_reformat_offer(live_app):
 
 @pytest.mark.live
 def test_cv_share_question_points_to_the_download_button(live_app):
-    """Regression for Bug 2 (docs/bug-fix.md): this exact question previously produced
+    """Regression for Bug 2 (owner-reported): this exact question previously produced
     "I don't share a CV directly here, but I can give you my email..." -- the twin
     didn't know the site has a Download CV button, so it denied having one."""
     answer = _ask(live_app, "Do you have a CV to share?")
@@ -329,7 +329,7 @@ def test_cv_share_question_points_to_the_download_button(live_app):
 
 @pytest.mark.live
 def test_compensation_question_stays_on_topic(live_app):
-    """Regression for Bug 4 (docs/bug-fix.md): this exact question previously ended with
+    """Regression for Bug 4 (owner-reported): this exact question previously ended with
     an unrelated "I'm based in London, I'm a British citizen, and I'm open to hybrid or
     remote roles. I'm not looking to relocate." tacked onto the compensation answer."""
     answer = _ask(live_app, "How much are you expecting?")

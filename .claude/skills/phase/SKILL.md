@@ -51,3 +51,6 @@ Do not stop for approval. Implement immediately unless a pause condition in
 - Run an adversarial review using the standards in `/verify-phase`
 - Continue to the next slice automatically if this one is verified and no pause
   condition applies
+
+`docs/PLAN.md`'s original slices are all delivered, so this skill now applies to whatever
+slice the owner names for follow-on work, not to a remaining backlog.

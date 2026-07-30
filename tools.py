@@ -64,7 +64,15 @@ _alert_lock = threading.Lock()
 _alert_state: dict[str, dict] = {}
 
 
-def send_rate_limited_alert(category: str, message: str) -> None:
+def send_rate_limited_alert(category: str, message: str) -> bool:
+    """Push `message` unless this category already pushed inside the current window.
+
+    Returns True when the owner has been (or will be) informed — either the push
+    succeeded, or it was suppressed and its count will ride along with the next push in
+    this category. Returns False only when a push was actually attempted and failed, so
+    callers that must report honestly whether the owner was notified can do so. Existing
+    callers that ignore the return value are unaffected.
+    """
     now = time.monotonic()
     with _alert_lock:
         state = _alert_state.get(category)
@@ -73,7 +81,7 @@ def send_rate_limited_alert(category: str, message: str) -> None:
             _alert_state[category] = {"window_start": now, "suppressed": 0}
         else:
             state["suppressed"] += 1
-            return
+            return True
 
     full_message = (
         f"{message} ({suppressed} similar alert(s) suppressed in the prior window)"
@@ -84,6 +92,8 @@ def send_rate_limited_alert(category: str, message: str) -> None:
         push(full_message)
     except requests.RequestException as exc:
         logger.error("Owner alert push failed for category %s: %s", category, exc)
+        return False
+    return True
 
 
 def record_user_details(
@@ -92,8 +102,15 @@ def record_user_details(
     if not EMAIL_PATTERN.match(email):
         logger.warning("Rejected tool-supplied email with invalid format")
         return {"recorded": False, "reason": "invalid email format"}
+    # `name` and `notes` are model-generated from visitor text and are unbounded on the
+    # wire. Truncate before they reach a push. Deliberately not rate-limited: a genuine
+    # recruiter lead must never be dropped, and the contact form is the more likely
+    # flood vector anyway.
     try:
-        push(f"Recording interest from {name} with email {email} and notes {notes}")
+        push(
+            f"Recording interest from {_truncate(name, CONTACT_FIELD_MAX_CHARS)} "
+            f"with email {email} and notes {_truncate(notes, CONTACT_MESSAGE_MAX_CHARS)}"
+        )
     except requests.RequestException as exc:
         logger.error("Pushover notification failed for %s: %s", mask_email(email), exc)
         return {"recorded": False, "reason": "notification service unavailable"}
@@ -154,11 +171,18 @@ def submit_contact_enquiry(
     return {"recorded": True}
 
 
+# Unknown-question pushes carry raw visitor/model text to the owner's lock screen and
+# are trivially triggered on repeat, so they are both truncated and rate-limited. Contact
+# captures above are not — losing a real lead costs more than an extra notification.
+UNKNOWN_QUESTION_MAX_CHARS = 300
+
+
 def record_unknown_question(question: str) -> dict:
-    try:
-        push(f"Recording {question} asked that I couldn't answer")
-    except requests.RequestException as exc:
-        logger.error("Pushover notification failed while recording unknown question: %s", exc)
+    notified = send_rate_limited_alert(
+        "unknown_question",
+        f"Recording {_truncate(question, UNKNOWN_QUESTION_MAX_CHARS)} asked that I couldn't answer",
+    )
+    if not notified:
         return {"recorded": False, "reason": "notification service unavailable"}
     return {"recorded": True}
 
@@ -167,10 +191,11 @@ def notify_unanswered_question(question: str) -> None:
     """Backstop for when the model answers "I don't know" without calling
     `record_unknown_question` itself. Deliberately not a parameter on that tool: the
     model must not be able to see or set the difference between the two paths."""
-    try:
-        push(f"Unanswered (not self-reported by the twin): {question}")
-    except requests.RequestException as exc:
-        logger.error("Pushover notification failed for unanswered-question backstop: %s", exc)
+    send_rate_limited_alert(
+        "unanswered_backstop",
+        "Unanswered (not self-reported by the twin): "
+        f"{_truncate(question, UNKNOWN_QUESTION_MAX_CHARS)}",
+    )
 
 
 record_user_details_json = {

@@ -4,6 +4,10 @@ version = "0.1.0"
 description = "A Gradio career chatbot powered by OpenAI."
 readme = "README.md"
 requires-python = ">=3.11"
+authors = [{ name = "Seyi Adedokun" }]
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["gradio", "openai", "llm", "chatbot", "quality-engineering", "rag-evaluation"]
 dependencies = [
     "gradio~=6.20.0",
     "httpx>=0.28.1,<1",
@@ -12,6 +16,9 @@ dependencies = [
     "python-dotenv>=1.0.0,<2",
     "requests>=2.32.0,<3",
 ]
+
+[project.urls]
+Repository = "https://github.com/adexstack/twin"
 
 [dependency-groups]
 dev = [
@@ -26,6 +33,13 @@ pythonpath = ["."]
 # Deselected by default; run them deliberately with `uv run pytest -m live`.
 markers = ["live: hits the real OpenAI API (deselected by default)"]
 addopts = "-m 'not live'"
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*", ".venv/*"]
+
+[tool.coverage.report]
+show_missing = true
 
 [tool.ruff]
 line-length = 100

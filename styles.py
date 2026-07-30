@@ -1,8 +1,8 @@
-"""Styling constants for the digital twin Gradio app."""
+"""Styling constants for the digital twin Gradio app.
 
-GOLD = "#ecad0a"
-BLUE = "#209dd7"
-PURPLE = "#753991"
+The brand palette lives in the `--twin-*` custom properties at the top of `CSS`, not as
+Python constants — nothing on the Python side needs the hex values.
+"""
 
 EXAMPLES = [
     "How has Seyi led quality engineering teams?",
@@ -77,11 +77,6 @@ html, body, gradio-app { background: var(--twin-bg) !important; }
   padding-left: 12px !important;
   margin: 4px 0 8px !important;
   text-align: left !important;
-}
-#twin-app .twin-subtitle {
-  color: var(--twin-muted) !important;
-  font-size: 15px !important;
-  margin: 0 0 10px !important;
 }
 #twin-app .twin-role-line {
   color: var(--twin-text) !important;
