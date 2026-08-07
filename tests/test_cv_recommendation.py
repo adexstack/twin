@@ -2,7 +2,7 @@ import json
 import logging
 
 import app
-from cv_routing import Classification, CVId, classify_intent
+from cv_routing import CV_PROFILES, Classification, CVId, classify_intent, other_cv_ids
 
 
 def _get_logged_event(caplog):
@@ -17,13 +17,25 @@ class TestExplicitSelection:
         result = app.explicit_selection(CVId.AI_LLM_CV)
         assert result["step"] == "result"
         assert result["recommended"] == CVId.AI_LLM_CV
-        assert result["alternative"] == CVId.PRINCIPAL_QE_CV
+        assert result["alternatives"] == other_cv_ids(CVId.AI_LLM_CV)
         assert "AI Quality & LLM Evaluation CV" in result["heading"]
 
     def test_principal_qe_pick_recommends_principal_qe_cv(self):
         result = app.explicit_selection(CVId.PRINCIPAL_QE_CV)
         assert result["recommended"] == CVId.PRINCIPAL_QE_CV
-        assert result["alternative"] == CVId.AI_LLM_CV
+        assert result["alternatives"] == other_cv_ids(CVId.PRINCIPAL_QE_CV)
+
+    def test_data_quality_pick_recommends_data_quality_cv(self):
+        result = app.explicit_selection(CVId.DATA_QUALITY_CV)
+        assert result["recommended"] == CVId.DATA_QUALITY_CV
+        assert result["alternatives"] == other_cv_ids(CVId.DATA_QUALITY_CV)
+        assert "Data Quality & Databricks Test Lead CV" in result["heading"]
+
+    def test_every_explicit_pick_keeps_all_other_cvs_reachable(self):
+        for cv_id in CVId:
+            result = app.explicit_selection(cv_id)
+            assert len(result["alternatives"]) == len(CV_PROFILES) - 1
+            assert cv_id not in result["alternatives"]
 
     def test_explicit_pick_never_touches_the_classifier(self, monkeypatch):
         # Explicit selection must outrank inference (docs/PLAN.md section 4) -- it
@@ -36,10 +48,10 @@ class TestExplicitSelection:
 
 
 class TestInferredRecommendation:
-    def test_unknown_falls_back_to_default_with_both_ids_present(self):
+    def test_unknown_falls_back_to_default_with_every_other_id_present(self):
         result = app.inferred_recommendation(classify_intent("unrelated small talk"))
         assert result["recommended"] == app.DEFAULT_CV_ID
-        assert result["alternative"] != result["recommended"]
+        assert result["alternatives"] == other_cv_ids(app.DEFAULT_CV_ID)
         assert app.LOW_CONFIDENCE_REASON in result["reason"]
 
     def test_default_cv_is_principal_qe(self):
@@ -56,9 +68,19 @@ class TestInferredRecommendation:
         assert "Relevant strengths" in result["reason"]
         assert "rag" in result["reason"]
 
-    def test_alternative_is_always_mentioned(self):
+    def test_every_alternative_is_named_in_the_reason(self):
         result = app.inferred_recommendation(classify_intent("Playwright and CI/CD"))
-        assert "remains available" in result["reason"]
+        assert "remain available" in result["reason"]
+        for cv_id in result["alternatives"]:
+            assert CV_PROFILES[cv_id].display_name in result["reason"]
+
+    def test_data_quality_classification_surfaces_matched_terms_as_strengths(self):
+        result = app.inferred_recommendation(
+            classify_intent("Databricks Delta Lake ETL validation")
+        )
+        assert result["recommended"] == CVId.DATA_QUALITY_CV
+        assert "Relevant strengths" in result["reason"]
+        assert "databricks" in result["reason"]
 
 
 class TestConversationHelpers:
@@ -119,7 +141,15 @@ class TestClarifyAndJobDescriptionSelection:
         result = app.job_description_selection(jd)
         assert result["step"] == "result"
         assert result["recommended"] == CVId.AI_LLM_CV
-        assert result["alternative"] == CVId.PRINCIPAL_QE_CV
+        assert result["alternatives"] == other_cv_ids(CVId.AI_LLM_CV)
+
+    def test_job_description_for_a_data_platform_role_recommends_data_quality_cv(self):
+        jd = (
+            "Data Quality Test Lead: validate Databricks ETL pipelines, Delta Lake "
+            "medallion layers, SQL transformation rules and reconciliation controls."
+        )
+        result = app.job_description_selection(jd)
+        assert result["recommended"] == CVId.DATA_QUALITY_CV
 
 
 class TestContextualRecommendation:
@@ -137,7 +167,7 @@ class TestContextualRecommendation:
         result = app.contextual_recommendation(history)
         assert result is not None
         assert result["recommended"] == CVId.AI_LLM_CV
-        assert result["alternative"] == CVId.PRINCIPAL_QE_CV
+        assert result["alternatives"] == other_cv_ids(CVId.AI_LLM_CV)
 
     def test_only_considers_the_latest_user_message(self):
         history = [
@@ -150,8 +180,9 @@ class TestContextualRecommendation:
 
 
 class TestDownloadPaths:
-    def test_both_cv_ids_have_a_download_path(self):
-        assert set(app.DOWNLOAD_PATHS) == {CVId.AI_LLM_CV, CVId.PRINCIPAL_QE_CV}
+    def test_every_cv_id_has_a_download_path(self):
+        assert set(app.DOWNLOAD_PATHS) == set(CVId)
+        assert len(app.DOWNLOAD_PATHS) == len(CV_PROFILES)
 
     def test_download_paths_use_friendly_names(self):
         from cv_routing import CV_PROFILES
@@ -160,10 +191,13 @@ class TestDownloadPaths:
             assert path.endswith(CV_PROFILES[cv_id].download_name)
 
 
-def test_classification_enum_still_has_four_controlled_values():
+def test_classification_enum_has_only_the_controlled_values():
+    """CLAUDE.md pins the controlled value space -- widening it is a governance change
+    to docs/PLAN.md section 7, never an incidental code edit."""
     assert {c.value for c in Classification} == {
         "AI_LLM",
         "PRINCIPAL_QE",
+        "DATA_QUALITY",
         "HYBRID",
         "UNKNOWN",
     }
@@ -175,7 +209,7 @@ class TestDownloadContext:
         context = app._download_context(state, "explicit")
         assert context == {
             "recommended": "AI_LLM_CV",
-            "alternative": "PRINCIPAL_QE_CV",
+            "alternatives": ["PRINCIPAL_QE_CV", "DATA_QUALITY_CV"],
             "source": "explicit",
         }
 
@@ -197,7 +231,7 @@ class TestEmitCVRecommended:
             "classification": "AI_LLM_CV",
             "confidence_band": "high",
             "recommended_cv": "AI_LLM_CV",
-            "alternative_cv": "PRINCIPAL_QE_CV",
+            "alternative_cvs": "PRINCIPAL_QE_CV,DATA_QUALITY_CV",
         }
 
     def test_no_event_for_a_non_result_state(self, caplog):

@@ -28,7 +28,7 @@ Improve the Digital Twin’s value as a recruitment and employability tool by en
 * Contact Seyi without unnecessary navigation.
 * Understand why a particular CV has been recommended.
 
-The application must not simply provide two undifferentiated CV download links. It should intelligently recommend the most relevant CV while keeping the alternative available.
+The application must not simply provide undifferentiated CV download links. It should intelligently recommend the most relevant CV while keeping every alternative available.
 
 ---
 
@@ -59,7 +59,7 @@ The Digital Twin conversation should remain the primary feature.
 Where relevant, responses may include contextual actions such as:
 
 * Download recommended CV
-* View alternative CV
+* View alternative CVs
 * Contact Seyi
 * View relevant project on GitHub
 
@@ -77,7 +77,7 @@ CV and Contact Seyi are available from the header and are not duplicated in the 
 
 ## 3. Available CV Profiles
 
-The system will provide two CV variants.
+The system will provide three CV variants.
 
 ### AI Quality and LLM Evaluation CV
 "cvs/Seyi_Adedokun_AI_LLM_RAG_MCP_QA_Lead_CV.pdf"
@@ -109,8 +109,23 @@ Recommended for roles involving:
 * Playwright, Selenium, Pytest or CI/CD
 * Enterprise Test Strategy
 * Financial Crime Technology
-* Databricks and data-quality testing
+* Financial Messaging and ISO 20022
+* Performance and Reliability Testing
 * QA or UAT Leadership
+
+### Data Quality and Databricks Test Lead CV
+"cvs/Seyi_Adedokun_Data_Quality_Databricks_Test_Lead_CV.pdf"
+Recommended for roles involving:
+
+* Data Quality Engineering
+* Databricks workflow and job-output validation
+* Delta Lake and Medallion architecture (bronze, silver, gold layers)
+* ETL and ELT testing
+* Data pipeline regression testing
+* SQL checks, data rules and transformation logic
+* Data reconciliation, lineage and control validation
+* CI/CD data quality gates
+* Large-scale cloud migration data validation
 
 ---
 
@@ -122,9 +137,9 @@ The application should use the following decision order:
 2. Analyse a pasted job description, when provided.
 3. Infer intent from the current conversation.
 4. Ask the recruiter a routing question when intent remains unclear.
-5. Recommend a default CV while retaining access to the alternative.
+5. Recommend a default CV while retaining access to every alternative.
 
-The system must never prevent the recruiter from accessing either CV.
+The system must never prevent the recruiter from accessing any CV.
 
 ---
 
@@ -140,8 +155,9 @@ Provide the following options:
 
 1. AI Quality / LLM Evaluation / Agentic AI
 2. Principal Test Engineer / Test Lead / QA Leadership
-3. Not sure — recommend the best CV
-4. Paste a job description
+3. Data Quality / Databricks / ETL Testing
+4. Not sure — recommend the best CV
+5. Paste a job description
 
 ### Explicit Selection Behaviour
 
@@ -163,6 +179,7 @@ Actions:
 
 * Download AI Quality & LLM Evaluation CV
 * View Principal Quality Engineering CV
+* View Data Quality & Databricks Test Lead CV
 
 #### Principal Test Engineer / Test Lead / QA Leadership
 
@@ -180,6 +197,25 @@ Actions:
 
 * Download Principal Quality Engineering CV
 * View AI Quality & LLM Evaluation CV
+* View Data Quality & Databricks Test Lead CV
+
+#### Data Quality / Databricks / ETL Testing
+
+Display:
+
+**Recommended CV**
+
+Data Quality & Databricks Test Lead CV
+
+Supporting text:
+
+Best suited to Data Quality Engineering, Databricks and ETL validation, data pipeline testing, SQL and transformation-logic checks, and data reconciliation roles.
+
+Actions:
+
+* Download Data Quality & Databricks Test Lead CV
+* View AI Quality & LLM Evaluation CV
+* View Principal Quality Engineering CV
 
 #### Not Sure
 
@@ -243,6 +279,7 @@ The classifier should return one of the following controlled values:
 
 * `AI_LLM`
 * `PRINCIPAL_QE`
+* `DATA_QUALITY`
 * `HYBRID`
 * `UNKNOWN`
 
@@ -289,26 +326,52 @@ Examples include:
 * CI/CD
 * Test strategy
 * UAT leadership
-* Databricks
-* Data testing
 * Financial crime platforms
+* ISO 20022
+* Performance testing
+
+### Data Quality Indicators
+
+Examples include:
+
+* Data quality
+* Databricks
+* Delta Lake
+* Medallion architecture
+* Bronze, silver or gold layers
+* ETL or ELT
+* Data pipeline
+* Data validation
+* Data reconciliation
+* Data lineage
+* SQL checks
+* Data testing
+
+Some indicators are broader than others. "Quality" and "automation" appear in almost every
+quality-engineering vacancy, and "quality" also appears inside "data quality" — so a
+classifier that counts raw matches will misroute a data-quality role to the Principal
+Quality Engineering CV. Broad indicators must therefore carry less weight than
+profile-specific ones.
 
 ### Hybrid Intent
 
-Classify the opportunity as `HYBRID` when the role strongly combines both areas, such as:
+Classify the opportunity as `HYBRID` when the role strongly combines two or more of the
+profiles, such as:
 
 * AI Test Lead
 * Principal AI Quality Engineer
 * AI Test Architect
 * Quality Engineering Lead for an AI platform
 * Senior SDET working on LLM or agentic systems
+* Data Quality Lead for an AI or analytics platform
+* Databricks Test Lead with test-architecture ownership
 
 For hybrid roles:
 
 * Recommend the CV with the strongest match.
-* Explain that the role spans both profiles.
-* Keep the alternative CV equally accessible.
-* Consider recommending that the recruiter review both CVs.
+* Explain that the role spans more than one profile.
+* Keep every alternative CV equally accessible.
+* Consider recommending that the recruiter review the alternatives.
 
 ---
 
@@ -317,7 +380,7 @@ For hybrid roles:
 Suggested confidence behaviour:
 
 * High confidence: automatically recommend one CV.
-* Medium confidence: recommend one CV but clearly expose the alternative.
+* Medium confidence: recommend one CV but clearly expose the alternatives.
 * Low confidence: ask the recruiter to select a role category or paste the job description.
 
 The confidence score should be used internally and should not normally be displayed to recruiters.
@@ -340,12 +403,12 @@ Provide an optional feature:
 
 **Hiring for a specific role? Paste the job description and I’ll recommend the most relevant CV.**
 
-The application should analyse the job description against both CV profiles and return:
+The application should analyse the job description against every CV profile and return:
 
 * Recommended CV
 * Short explanation
 * Most relevant strengths
-* Alternative CV
+* Alternative CVs
 * Download actions
 
 Example:
@@ -381,6 +444,7 @@ Example:
 ```text
 AI_LLM_CV
 PRINCIPAL_QE_CV
+DATA_QUALITY_CV
 ```
 
 The backend should map these identifiers to approved PDF files.
@@ -398,6 +462,7 @@ Recommended file naming:
 ```text
 Seyi-Adedokun-AI-Quality-LLM-Evaluation-CV.pdf
 Seyi-Adedokun-Principal-Quality-Engineering-CV.pdf
+Seyi-Adedokun-Data-Quality-Databricks-Test-Lead-CV.pdf
 ```
 
 CV files should be:
@@ -452,7 +517,7 @@ Suggested metadata:
 
 * Recommended CV type
 * Recommendation source: explicit selection, conversation or job description
-* Whether the primary or alternative CV was downloaded
+* Whether the recommended or an alternative CV was downloaded
 * Role category
 * Session identifier
 
@@ -603,7 +668,7 @@ Verify that:
 
 * Each explicit category returns the correct recommended CV.
 * The correct PDF is downloaded.
-* The alternative CV remains available.
+* Every alternative CV remains available.
 * LinkedIn and GitHub links open correctly.
 * Contact Seyi works correctly.
 * The modal can be opened and closed.
@@ -622,6 +687,9 @@ Examples:
 | “Has Seyi tested agentic workflows?”                 | `AI_LLM`                |
 | “Has Seyi led enterprise automation programmes?”     | `PRINCIPAL_QE`          |
 | “What is his Playwright and API testing experience?” | `PRINCIPAL_QE`          |
+| “We need a Databricks ETL data quality lead.”        | `DATA_QUALITY`          |
+| “Who validates our Delta Lake medallion layers?”     | `DATA_QUALITY`          |
+| “Data pipeline reconciliation and lineage testing.”  | `DATA_QUALITY`          |
 | “Could he lead quality for an AI platform?”          | `HYBRID`                |
 | “Tell me about Seyi.”                                | `UNKNOWN`               |
 
@@ -630,8 +698,15 @@ Measure:
 * Classification accuracy
 * False AI-CV recommendations
 * False Principal-CV recommendations
+* False Data-Quality-CV recommendations
 * Hybrid-role handling
 * Unknown-intent handling
+
+Broad indicators must not outvote specific ones. A vacancy phrased in data-quality terms —
+"Databricks ETL data quality automation" — must recommend the Data Quality CV even though
+"quality" and "automation" are Principal Quality Engineering indicators. Indicator sets
+overlap textually, so "quality" matching inside "data quality" must not be counted as a
+separate Principal Quality Engineering signal.
 
 ### Security Tests
 
@@ -656,7 +731,7 @@ The feature is complete when:
 4. The application can recommend a CV from conversational intent.
 5. Recruiters can paste a job description for CV matching.
 6. Every recommendation includes a concise explanation.
-7. The alternative CV is always accessible.
+7. Every alternative CV is always accessible.
 8. Only approved CV files can be downloaded.
 9. CV-routing behaviour is covered by automated tests.
 10. The complete experience works on desktop and mobile.
@@ -667,4 +742,4 @@ The feature is complete when:
 
 ## 16. Core Product Principle
 
-**Infer recruiter intent → recommend the most relevant CV → explain the recommendation → retain access to the alternative CV → provide a clear route to contact Seyi.**
+**Infer recruiter intent → recommend the most relevant CV → explain the recommendation → retain access to the alternative CVs → provide a clear route to contact Seyi.**

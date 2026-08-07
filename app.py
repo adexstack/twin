@@ -33,10 +33,10 @@ from cv_routing import (
     Classification,
     CVId,
     RoutingResult,
-    alternative_cv_id,
     classify_intent,
     confidence_band,
     friendly_download_path,
+    other_cv_ids,
 )
 from styles import CSS, EXAMPLES, JS
 from tools import (
@@ -464,7 +464,7 @@ testing, automation and financial crime technology</p>
 
 EXPERTISE_CHIPS_HTML = "".join(
     f'<span class="twin-chip">{label}</span>'
-    for label in ("Quality Engineering", "Automation", "AI Evaluation", "Test Leadership")
+    for label in ("Quality Engineering", "Data Quality", "AI Evaluation", "Test Leadership")
 )
 
 EMPTY_CHAT_PLACEHOLDER = (
@@ -539,19 +539,26 @@ LOW_CONFIDENCE_REASON = (
 
 
 def _build_recommendation(
-    *, recommended: CVId, alternative: CVId, supporting_text: str, strengths: tuple[str, ...] = ()
+    *,
+    recommended: CVId,
+    alternatives: tuple[CVId, ...],
+    supporting_text: str,
+    strengths: tuple[str, ...] = (),
 ) -> dict:
     reco_profile = CV_PROFILES[recommended]
-    alt_profile = CV_PROFILES[alternative]
     reason_parts = [supporting_text]
     if strengths:
         reason_parts.append("**Relevant strengths:** " + ", ".join(strengths))
-    reason_parts.append(f"_{alt_profile.display_name} remains available too._")
+    if alternatives:
+        names = [CV_PROFILES[cv_id].display_name for cv_id in alternatives]
+        listed = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+        remain = "remains" if len(names) == 1 else "remain"
+        reason_parts.append(f"_{listed} {remain} available too._")
     return {
         "heading": f"**Recommended: {reco_profile.display_name}**",
         "reason": "\n\n".join(reason_parts),
         "recommended": recommended,
-        "alternative": alternative,
+        "alternatives": alternatives,
     }
 
 
@@ -567,7 +574,7 @@ def explicit_selection(cv_id: CVId) -> dict:
         "confidence_band": "high",
         **_build_recommendation(
             recommended=cv_id,
-            alternative=alternative_cv_id(cv_id),
+            alternatives=other_cv_ids(cv_id),
             supporting_text=profile.supporting_text,
         ),
     }
@@ -580,7 +587,7 @@ def inferred_recommendation(result: RoutingResult) -> dict:
             "confidence_band": "low",
             **_build_recommendation(
                 recommended=DEFAULT_CV_ID,
-                alternative=alternative_cv_id(DEFAULT_CV_ID),
+                alternatives=other_cv_ids(DEFAULT_CV_ID),
                 supporting_text=LOW_CONFIDENCE_REASON,
             ),
         }
@@ -589,9 +596,9 @@ def inferred_recommendation(result: RoutingResult) -> dict:
         "confidence_band": confidence_band(result.confidence),
         **_build_recommendation(
             recommended=result.recommended,
-            alternative=result.alternative,
+            alternatives=result.alternatives,
             supporting_text=result.reason,
-            strengths=result.matched_ai_terms + result.matched_qe_terms,
+            strengths=tuple(term for terms in result.matched_terms.values() for term in terms),
         ),
     }
 
@@ -658,12 +665,12 @@ def contextual_recommendation(chat_history: list[dict] | None) -> dict | None:
 
 def _download_context(state: dict, source: str) -> dict:
     """Coarse metadata for a download-button click's analytics event (docs/PLAN.md
-    section 12) — never the file path itself, only the two controlled CV ids."""
+    section 12) — never the file path itself, only the controlled CV ids."""
     if state.get("step") != "result":
         return {}
     return {
         "recommended": state["recommended"].value,
-        "alternative": state["alternative"].value,
+        "alternatives": [cv_id.value for cv_id in state["alternatives"]],
         "source": source,
     }
 
@@ -678,7 +685,7 @@ def _emit_cv_recommended(state: dict, session_id: str, source: str) -> None:
         classification=state["classification"],
         confidence_band=state["confidence_band"],
         recommended_cv=state["recommended"].value,
-        alternative_cv=state["alternative"].value,
+        alternative_cvs=",".join(cv_id.value for cv_id in state["alternatives"]),
     )
 
 
@@ -729,6 +736,10 @@ if __name__ == "__main__":
                         "Principal Test Engineer / Test Lead / QA Leadership",
                         elem_id="twin-cv-pick-qe",
                     )
+                    cv_pick_data_quality = gr.Button(
+                        "Data Quality / Databricks / ETL Testing",
+                        elem_id="twin-cv-pick-data",
+                    )
                     cv_pick_not_sure = gr.Button(
                         "Not sure — recommend the best CV", elem_id="twin-cv-pick-unsure"
                     )
@@ -763,7 +774,13 @@ if __name__ == "__main__":
                     cv_result_reason = gr.Markdown()
                     with gr.Row():
                         cv_download_recommended = gr.DownloadButton(variant="primary")
-                        cv_download_alternative = gr.DownloadButton(variant="secondary")
+                        # One slot per non-recommended CV. Gradio components must be
+                        # declared statically, so the count comes from the registry and
+                        # unused slots are hidden rather than created on demand.
+                        cv_download_alternatives = [
+                            gr.DownloadButton(variant="secondary")
+                            for _ in range(len(CV_PROFILES) - 1)
+                        ]
                     cv_result_back = gr.Button(
                         "Start over", elem_id="twin-cv-result-back", size="sm"
                     )
@@ -819,7 +836,9 @@ if __name__ == "__main__":
                 reco_reason = gr.Markdown()
                 with gr.Row():
                     reco_download_primary = gr.DownloadButton(variant="primary")
-                    reco_download_alt = gr.DownloadButton(variant="secondary")
+                    reco_download_alts = [
+                        gr.DownloadButton(variant="secondary") for _ in range(len(CV_PROFILES) - 1)
+                    ]
                     reco_contact_btn = gr.Button("Contact Seyi", elem_id="twin-reco-contact")
 
             gr.Markdown(
@@ -883,7 +902,7 @@ if __name__ == "__main__":
             cv_result_heading,
             cv_result_reason,
             cv_download_recommended,
-            cv_download_alternative,
+            *cv_download_alternatives,
         ]
 
         def _to_outputs(
@@ -904,18 +923,41 @@ if __name__ == "__main__":
                 updates.update(extra)
             return updates
 
+        def _download_button_updates(
+            state: dict,
+            primary: gr.DownloadButton,
+            alternates: list[gr.DownloadButton],
+        ) -> dict:
+            """Point the primary button at the recommended CV and fill one alternate
+            slot per remaining CV, hiding any slot the current recommendation doesn't
+            need. Shared by the panel and the contextual strip so both always offer the
+            same set — the plan forbids a recommendation that hides an alternative."""
+            recommended = state["recommended"]
+            updates: dict = {
+                primary: gr.update(
+                    label=f"Download {CV_PROFILES[recommended].display_name}",
+                    value=DOWNLOAD_PATHS[recommended],
+                )
+            }
+            alternatives = state["alternatives"]
+            for slot, button in enumerate(alternates):
+                if slot < len(alternatives):
+                    cv_id = alternatives[slot]
+                    updates[button] = gr.update(
+                        label=f"View {CV_PROFILES[cv_id].display_name}",
+                        value=DOWNLOAD_PATHS[cv_id],
+                        visible=True,
+                    )
+                else:
+                    updates[button] = gr.update(visible=False)
+            return updates
+
         def _result_updates(state: dict) -> dict:
             updates = _reset_cv_steps({cv_step_result: gr.update(visible=True)})
             updates[cv_result_heading] = gr.update(value=state["heading"])
             updates[cv_result_reason] = gr.update(value=state["reason"])
-            recommended, alternative = state["recommended"], state["alternative"]
-            updates[cv_download_recommended] = gr.update(
-                label=f"Download {CV_PROFILES[recommended].display_name}",
-                value=DOWNLOAD_PATHS[recommended],
-            )
-            updates[cv_download_alternative] = gr.update(
-                label=f"View {CV_PROFILES[alternative].display_name}",
-                value=DOWNLOAD_PATHS[alternative],
+            updates.update(
+                _download_button_updates(state, cv_download_recommended, cv_download_alternatives)
             )
             return updates
 
@@ -975,6 +1017,15 @@ if __name__ == "__main__":
             updates = _to_outputs(CV_PANEL_STATE_OUTPUTS, _state_to_updates(state))
             return (*updates, _download_context(state, "explicit"))
 
+        def pick_data_quality(session_id: str) -> tuple:
+            analytics.track_event(
+                "cv_category_selected", session_id=session_id, category="DATA_QUALITY"
+            )
+            state = explicit_selection(CVId.DATA_QUALITY_CV)
+            _emit_cv_recommended(state, session_id, source="explicit")
+            updates = _to_outputs(CV_PANEL_STATE_OUTPUTS, _state_to_updates(state))
+            return (*updates, _download_context(state, "explicit"))
+
         def pick_not_sure(session_id: str, chat_history: list[dict]) -> tuple:
             analytics.track_event(
                 "cv_category_selected", session_id=session_id, category="NOT_SURE"
@@ -1014,14 +1065,21 @@ if __name__ == "__main__":
                     source=context.get("source"),
                 )
 
-        def log_alternative_download(session_id: str, context: dict) -> None:
-            if context:
-                analytics.track_event(
-                    "alternative_cv_downloaded",
-                    session_id=session_id,
-                    cv_id=context.get("alternative"),
-                    source=context.get("source"),
-                )
+        def log_alternative_download(slot: int):
+            """One logger per alternate slot: the click carries no argument saying which
+            button fired, so the slot index is bound at wiring time."""
+
+            def _log(session_id: str, context: dict) -> None:
+                alternatives = context.get("alternatives") or []
+                if slot < len(alternatives):
+                    analytics.track_event(
+                        "alternative_cv_downloaded",
+                        session_id=session_id,
+                        cv_id=alternatives[slot],
+                        source=context.get("source"),
+                    )
+
+            return _log
 
         def log_linkedin_click(session_id: str) -> None:
             analytics.track_event("linkedin_clicked", session_id=session_id)
@@ -1058,6 +1116,9 @@ if __name__ == "__main__":
         cv_pick_principal_qe.click(
             pick_principal_qe, inputs=[session_id_state], outputs=CV_PANEL_OUTPUTS_WITH_CONTEXT
         )
+        cv_pick_data_quality.click(
+            pick_data_quality, inputs=[session_id_state], outputs=CV_PANEL_OUTPUTS_WITH_CONTEXT
+        )
         cv_pick_not_sure.click(
             pick_not_sure,
             inputs=[session_id_state, twin_chatbot],
@@ -1083,9 +1144,12 @@ if __name__ == "__main__":
         cv_download_recommended.click(
             log_recommended_download, inputs=[session_id_state, cv_download_context], outputs=[]
         )
-        cv_download_alternative.click(
-            log_alternative_download, inputs=[session_id_state, cv_download_context], outputs=[]
-        )
+        for slot, button in enumerate(cv_download_alternatives):
+            button.click(
+                log_alternative_download(slot),
+                inputs=[session_id_state, cv_download_context],
+                outputs=[],
+            )
         linkedin_track_btn.click(log_linkedin_click, inputs=[session_id_state], outputs=[])
         github_track_btn.click(log_github_click, inputs=[session_id_state], outputs=[])
 
@@ -1094,7 +1158,7 @@ if __name__ == "__main__":
             reco_heading,
             reco_reason,
             reco_download_primary,
-            reco_download_alt,
+            *reco_download_alts,
         ]
         RECO_OUTPUTS_WITH_CONTEXT = [*RECO_OUTPUTS, reco_download_context, reco_last_analysed_state]
 
@@ -1122,14 +1186,7 @@ if __name__ == "__main__":
                     reco_panel_group: gr.update(visible=True),
                     reco_heading: gr.update(value=reco["heading"]),
                     reco_reason: gr.update(value=reco["reason"]),
-                    reco_download_primary: gr.update(
-                        label=f"Download {CV_PROFILES[reco['recommended']].display_name}",
-                        value=DOWNLOAD_PATHS[reco["recommended"]],
-                    ),
-                    reco_download_alt: gr.update(
-                        label=f"View {CV_PROFILES[reco['alternative']].display_name}",
-                        value=DOWNLOAD_PATHS[reco["alternative"]],
-                    ),
+                    **_download_button_updates(reco, reco_download_primary, reco_download_alts),
                 },
             )
             return (*updates, _download_context(reco, "conversation"), message)
@@ -1144,11 +1201,12 @@ if __name__ == "__main__":
             inputs=[session_id_state, reco_download_context],
             outputs=[],
         )
-        reco_download_alt.click(
-            log_alternative_download,
-            inputs=[session_id_state, reco_download_context],
-            outputs=[],
-        )
+        for slot, button in enumerate(reco_download_alts):
+            button.click(
+                log_alternative_download(slot),
+                inputs=[session_id_state, reco_download_context],
+                outputs=[],
+            )
 
         CONTACT_FORM_OUTPUTS = [
             contact_status,

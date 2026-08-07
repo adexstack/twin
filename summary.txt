@@ -1,20 +1,23 @@
 Seyi Adedokun
-Principal Quality Engineer / Senior SDET | AI/LLM Testing & RAG Evaluation
+Principal Quality Engineer / Senior SDET | AI Quality & LLM Evaluation | Databricks & Data
+Quality | Test Strategy | CI/CD
 
 ## Professional positioning
 Principal Quality Engineer / Senior SDET with 16+ years' experience building
-automation-first quality frameworks across financial services, regulated platforms,
-cloud systems, data-intensive workflows, and AI-enabled applications. Currently between
-roles, having recently concluded an engagement at K2 Integrity, and actively seeking the
-next opportunity.
+automation-first quality frameworks across financial services, secure financial
+messaging, regulated platforms, cloud systems, data-intensive workflows, and AI-enabled
+applications. Currently between roles, having recently concluded an engagement at K2
+Integrity, and actively seeking the next opportunity.
 
 ## Core expertise
 - Test Strategy & QA Leadership
-- Data Quality & ETL Testing
+- Data Quality, Databricks & ETL/ELT Testing
 - AI/LLM, RAG & MCP Evaluation
-- Python/Pytest automation, Playwright, AI System evaluation and observability, REST API testing, SQL validation,
-  Databricks ETL checks, Agentic & generative AI, CI/CD quality gates, test architecture, UAT governance, defect
-  triage, release assurance
+- Python/Pytest automation, Core Java, Playwright/TypeScript, Robot Framework, AI System evaluation and
+  observability, REST API testing, SQL validation, Databricks ETL checks, Delta Lake and Medallion
+  architecture validation, financial message transformation testing (SWIFT MT / ISO 20022 MX),
+  Agentic & generative AI, performance and reliability testing, CI/CD quality gates, test architecture,
+  UAT governance, defect triage, release assurance
 - Certifications: Agile Tester Foundation; Scrum Master Foundation; Silver – AAA
   Application Security Certification; Bronze – AAA Application Security Certification;
   Intermediate Certificate in Software Testing (ISEB)
@@ -22,24 +25,49 @@ next opportunity.
   Computing (September 2017 – September 2018)
 
 ## Leadership and delivery experience
-- K2 Integrity — Hands-on Quality Engineering & Test Automation Lead, Financial Crime
-  Platforms (November 2024 – May 2026). Led a team of 3. Combined UAT governance with
+- K2 Integrity — Director, UAT & Hands-on Quality Engineering Lead, Financial Crime
+  Platforms (November 2024 – April 2026). Led a team of 3. Combined UAT governance with
   Python/Pytest automation, Databricks validation, API testing, and Azure DevOps CI/CD
   quality gates on enterprise Financial Crime Risk platforms (AML/KYC, transaction
   monitoring, investigations, Salesforce data, regulatory decisioning). Led defect
   triage, production-readiness reviews, release governance, and senior reporting across
   engineering, data, compliance, product, and business teams.
-  Led the testing and evaluation of AI/LLM-enabled workflows, including RAG evaluation, 
-  hallucination and grounding checks, MCP Tool Usage, prompt testing, 
-  and agentic workflow validation and observability.
-  Led the creation, management, and optimisation of QA processes, test methodologies, 
+  Worked across two business-critical programmes: a Databricks-based payment and
+  card-transaction data platform, and the modernisation of AML/KYC case management from
+  an existing Salesforce–Palantir architecture to a newly built Salesforce-integrated,
+  AI-enabled application used by analysts to investigate, escalate, approve, reject and
+  close cases.
+  Validated Databricks ETL/ELT workflows across Medallion Architecture layers — Bronze
+  ingestion and schema controls, Silver cleansing and transformation rules, Gold business
+  calculations and risk outputs — with reusable SQL and Pytest controls for record-count
+  reconciliation, duplicate and missing records, null and mandatory-field checks,
+  referential integrity, schema drift, transformation accuracy, and source-to-target
+  consistency. Validated end-to-end data lineage from transaction ingestion through
+  transformation and risk calculation to operational dashboards and Power BI reporting.
+  Built a Playwright/TypeScript automation framework for the AML/KYC analyst portal using
+  Page Object Model design, reusable fixtures, API-assisted setup, parallel execution and
+  targeted network interception.
+  Led the testing and evaluation of AI/LLM-enabled workflows, including RAG evaluation,
+  hallucination and grounding checks, MCP Tool Usage, prompt testing,
+  and agentic workflow validation and observability. Extended automation beyond
+  deterministic UI and API behaviour to cover non-deterministic AI-enabled workflows and
+  fraud-detection services, validating response grounding, structured outputs, decision
+  consistency, confidence and threshold behaviour, failure handling, audit trails and safe
+  analyst override paths.
+  Led the creation, management, and optimisation of QA processes, test methodologies,
   automation standards, and quality governance across multiple squads.
-- Swift — Automation Test Lead (November 2022 – November 2024). Led a team of 2 in a
-  balanced 50/50 leadership and hands-on role across secure financial messaging and
-  cross-border payments platforms. Led the creation, management, and optimisation of QA
-  processes, test methodologies, automation standards, and quality governance across
-  multiple squads. Continued in a reduced advisory capacity from November 2024 to
-  support transition, knowledge transfer, and delivery governance.
+- Swift — Automation Test Lead, SWIFT Translator (November 2022 – November 2024). Led a
+  team of 2 in a balanced 50/50 leadership and hands-on role across secure financial
+  messaging and cross-border payments platforms. Led automation and test strategy for
+  SWIFT Translator Designer and Runtime, validating mapping and transformation across
+  SWIFT MT, ISO 20022 MX and proprietary message formats, covering message-definition and
+  schema validation, field mapping and semantic correctness. Re-engineered the existing
+  Robot Framework solution into a new Core Java automation framework to improve
+  maintainability, execution control and test coverage. Led the creation, management, and
+  optimisation of QA processes, test methodologies, automation standards, and quality
+  governance across multiple squads. Continued in a reduced advisory capacity from
+  November 2024 to November 2025 to support transition, knowledge transfer, and delivery
+  governance.
 
 ## AI and quality-engineering specialisms
 Practical AI quality engineering combined with a traditional QE/SDET foundation:
@@ -52,9 +80,24 @@ Practical AI quality engineering combined with a traditional QE/SDET foundation:
 - Tool-contract and workflow-testing techniques: input/output schemas, invalid
   parameters, failure handling, permission boundaries, observability, deterministic edge
   cases
+- Uses AI-assisted and agentic coding practices day to day, including Claude Code, MCP
+  and context engineering, to accelerate test design, automation development, SQL
+  generation, test-data preparation, failure analysis, defect triage and coverage
+  assessment — always with engineering review and deterministic quality controls retained
+
+## Data quality and Databricks specialisms
+- Databricks workflow and job-output validation; Delta Lake and Medallion Architecture
+  validation across Bronze, Silver and Gold layers
+- ETL/ELT pipeline testing, transformation logic, SQL rules and data-quality controls
+- Data reconciliation, lineage and control validation; record-count, duplicate, null,
+  referential-integrity and schema-drift checks
+- Python/Pytest data-validation frameworks and CI/CD data quality gates
+- Large-scale cloud migration validation across AWS and Azure data platforms
+- Salesforce data and downstream risk outputs in financial crime, AML/KYC and regulatory
+  contexts
 
 ## Demonstrable achievements
-- Reduced manual testing effort by 70% with a Python/Pytest data-validation framework
+- Reduced manual testing effort by approximately 70% with a Python/Pytest data-validation framework
   combining SQL checks, Databricks job-output validation, and API tests in Azure DevOps
   (K2 Integrity)
 - Reduced regression testing from approximately 2 weeks to 2 hours via CI/CD-driven
@@ -69,12 +112,19 @@ Practical AI quality engineering combined with a traditional QE/SDET foundation:
 ## Technical toolkit
 Languages & frameworks: Python, Pytest, Java, TestNG, Behave, Robot Framework, Cucumber,
 REST Assured, Selenium WebDriver, Playwright, TypeScript, Appium, Selendroid
-Data & validation: SQL, Pandas, NumPy, AssertPy, Beautiful Soup, Axe
-CI/CD & infrastructure: Git, Jenkins, Docker, SonarQube, Nexus, JFrog Artifactory,
-Ansible, Azure DevOps, TeamCity
-LLM & AI evaluation: OpenAI API, LangChain, DeepEval, LLM-as-a-Judge, Confident AI, Langfuse, Langsmith
-Cloud & data platforms: AWS, Databricks, Salesforce
-Performance & observability: JMeter, Grafana, InfluxDB, ELK stack, Linux metrics
+Data & validation: SQL, PostgreSQL, Oracle, MongoDB, DynamoDB, Pandas, NumPy, AssertPy,
+Beautiful Soup, Axe
+Messaging & transformation: SWIFT MT/MX, ISO 20022, message translation, mapping and
+validation
+CI/CD & infrastructure: Git, Jenkins, Docker, Kubernetes, SonarQube, Nexus, JFrog
+Artifactory, Ansible, Azure DevOps, TeamCity
+LLM & AI evaluation: OpenAI API, LangChain, LangGraph, OpenAI Agents SDK, DeepEval, RAGAS,
+LLM-as-a-Judge, MCP and tool-contract testing, Confident AI, Langfuse, Langsmith, OpenAI
+Tracing; model providers OpenAI, Anthropic/Claude, DeepSeek
+Cloud & data platforms: AWS (S3, DynamoDB, Lambda, SNS), Azure, Databricks, Delta Lake,
+Medallion Architecture, Salesforce
+Performance & observability: JMeter, Grafana, Kibana, Datadog, InfluxDB, ELK stack, Linux
+metrics
 Security: OWASP ZAP
 Other: RCPTT, Charles Proxy, BrowserStack, Jira, Quality Center, Squash, Pylint
 

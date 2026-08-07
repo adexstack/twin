@@ -10,6 +10,31 @@ Add only durable, non-obvious choices. Format:
 
 ## Current roadmap decisions
 
+- 2026-08-07 — The three-CV panel was verified from the served Gradio config (six
+  `DownloadButton`s, the `twin-cv-pick-data` picker) rather than by clicking through it:
+  the Gradio/Starlette/Python-3.14 SSE issue recorded below still blocks every event
+  handler locally, including ones this change never touched (`Contact Seyi` fails
+  identically). `queue/join` returns 200 and no handler runs. Recorded so the click-path
+  and the real file download are known to be *unverified* live, not assumed working —
+  Sections 3 and 5
+- 2026-08-07 — Where the refreshed CVs and the pre-existing `summary.txt` disagreed on a
+  career fact, the refreshed CVs won: the K2 Integrity end date is April 2026 (both
+  updated CVs) rather than May 2026, and the title is "Director – UAT & Hands-on Quality
+  Engineering Lead" (owner-confirmed). Recorded because the twin's spoken facts and the
+  PDFs it hands out must not contradict each other, and the date change was not
+  separately confirmed by the owner — Evidence refresh
+- 2026-08-07 — Generalised CV routing from a hard-coded pair to an N-profile registry
+  (`CVProfile.keywords`, `other_cv_ids`, `RoutingResult.alternatives`) when the owner
+  added a third approved CV — the binary shape (`alternative_cv_id`, a single
+  `alternative` field, two `DownloadButton`s per panel) would have had to be undone for
+  any fourth profile, and the allowlist is equally strict over three ids as two;
+  `resolve_cv_path` and `friendly_download_path` were deliberately left untouched —
+  Sections 3, 7, and 10
+- 2026-08-07 — Classification scores weighted keyword matches (broad terms 0.5, profile-
+  specific terms 1.0) instead of counting them — `quality` and `automation` are Principal
+  QE indicators that also match inside "data quality automation", so an unweighted count
+  routed data-quality vacancies to the wrong CV; weighting is the smallest deterministic
+  fix that keeps the classifier free of a model call — Section 7
 - 2026-07-28 — Execute the recruiter-conversion roadmap autonomously in the five
   implementation slices defined in `WORKFLOW.md` — removes obsolete approval/session
   gates while retaining verification boundaries and explicit pauses for evidence,

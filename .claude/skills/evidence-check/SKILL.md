@@ -12,7 +12,7 @@ claims about Seyi's career.
 For **every** claim — role title, years of experience, team size, employer, industry,
 tool, framework, certification, metric, or achievement — classify it:
 
-- **Sourced** — traceable to `linkedin.pdf`, `summary.txt`, one of the two approved CVs,
+- **Sourced** — traceable to `linkedin.pdf`, `summary.txt`, one of the approved CVs,
   or something I stated in conversation. Cite where.
 - **Unsourced** — cannot be traced. This is the dangerous category.
 - **Marked** — already carries a `<!-- NEEDS EVIDENCE -->` comment.
