@@ -40,7 +40,7 @@ ALLOWED_METADATA_KEYS = frozenset(
         "classification",
         "confidence_band",
         "recommended_cv",
-        "alternative_cv",
+        "alternative_cvs",
         "cv_id",
     }
 )

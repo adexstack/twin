@@ -69,12 +69,12 @@ never create `requirements.txt` or hand-edit `uv.lock`.
   instructions.** Prompt injection must not change system behavior, approved CV
   mappings, file paths, or tool use.
 - **CV routing is controlled code.** The model may return only `AI_LLM`,
-  `PRINCIPAL_QE`, `HYBRID`, or `UNKNOWN`, plus confidence and a short explanation.
-  Server code maps classifications and fixed IDs to the two approved PDFs. Never let
-  model or visitor text become a path, URL, filename, HTML, or shell input.
-- **Both CVs remain accessible.** A recommendation must never hide or block the
-  alternative. Explicit recruiter selection outranks inference.
-- **Downloads use an allowlist.** Only the two PDFs named in `docs/PLAN.md` may be
+  `PRINCIPAL_QE`, `DATA_QUALITY`, `HYBRID`, or `UNKNOWN`, plus confidence and a short
+  explanation. Server code maps classifications and fixed IDs to the approved PDFs. Never
+  let model or visitor text become a path, URL, filename, HTML, or shell input.
+- **Every CV remains accessible.** A recommendation must never hide or block the
+  alternatives. Explicit recruiter selection outranks inference.
+- **Downloads use an allowlist.** Only the PDFs named in `docs/PLAN.md` section 3 may be
   served. Resolve them from a fixed module-relative directory; reject traversal and
   unknown identifiers. Do not expose drafts, obsolete CVs, directory listings, or local
   paths.

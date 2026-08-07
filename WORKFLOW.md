@@ -61,7 +61,7 @@ Implement plan sections 3, 4, 7, 8, and 10:
 - controlled classifications and confidence;
 - deterministic, server-owned CV IDs and metadata;
 - explicit-choice precedence and safe fallback behavior;
-- fixed mapping to the two approved PDFs;
+- fixed mapping to the approved PDFs;
 - traversal/unknown-ID rejection and friendly download names.
 
 Prefer deterministic keyword/rule handling where it is reliable. If an LLM classifier

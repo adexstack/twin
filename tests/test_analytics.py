@@ -20,7 +20,7 @@ def test_known_event_with_allowed_metadata_is_logged(caplog):
             classification="AI_LLM",
             confidence_band="high",
             recommended_cv="AI_LLM_CV",
-            alternative_cv="PRINCIPAL_QE_CV",
+            alternative_cvs="PRINCIPAL_QE_CV,DATA_QUALITY_CV",
         )
 
     event = _get_logged_event(caplog)
@@ -31,7 +31,7 @@ def test_known_event_with_allowed_metadata_is_logged(caplog):
         "classification": "AI_LLM",
         "confidence_band": "high",
         "recommended_cv": "AI_LLM_CV",
-        "alternative_cv": "PRINCIPAL_QE_CV",
+        "alternative_cvs": "PRINCIPAL_QE_CV,DATA_QUALITY_CV",
     }
 
 

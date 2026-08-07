@@ -16,7 +16,7 @@ Three things make it more than a chatbot wrapper:
 
 - **CV routing is controlled code, not model output.** The model can never name a file,
   a path, or a URL — a deterministic classifier maps intent to one of two fixed
-  identifiers, and the server maps those to the two approved PDFs.
+  identifiers, and the server maps those to the approved PDFs.
 - **No invented career facts.** Every claim traces to approved evidence; the twin says
   plainly when something is outside its experience, and notifies me when it does.
 - **The test suite assumes the code is hostile to itself.** 150 offline tests, including
@@ -142,7 +142,7 @@ Optional: `TWIN_MODEL_NAME` overrides the model (defaults to `gpt-5.4-mini`), an
 overrides the bind port (defaults to 7860).
 
 If you want to run this as *your* digital twin, replace `summary.txt`, `linkedin.pdf`
-and the two PDFs in `cvs/` with your own career evidence, and update
+and the PDFs in `cvs/` with your own career evidence, and update
 `cv_routing.CV_PROFILES` to match.
 
 ### Local installation
@@ -311,7 +311,7 @@ routing metadata only — see *Privacy and data handling*).
 category per 60s window), for slow time-to-first-token, slow total response time,
 and timeouts. No third-party error-tracking service is wired up.
 
-**CV file deployment process:** the two approved PDFs live in `cvs/`, are
+**CV file deployment process:** the approved PDFs live in `cvs/`, are
 version-controlled with the rest of the repository, and ship with every deploy —
 there is no separate upload step or admin panel. Replacing a CV means committing a
 new file under the same name in `cv_routing.CV_PROFILES`.

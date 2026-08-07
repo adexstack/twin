@@ -6,7 +6,7 @@ Python constants — nothing on the Python side needs the hex values.
 
 EXAMPLES = [
     "How has Seyi led quality engineering teams?",
-    "How has Seyi improved test automation and delivery speed?",
+    "What is Seyi's experience with Databricks and data quality testing?",
     "What experience does Seyi have with agentic workflows and generative AI?",
     "Which roles is Seyi currently considering?",
 ]
@@ -597,6 +597,17 @@ html, body, gradio-app { background: var(--twin-bg) !important; }
 }
 #twin-cv-panel textarea, #twin-contact-panel textarea, #twin-contact-panel input {
   width: 100% !important;
+}
+/* The recommendation strip is a single horizontal row holding the recommended CV, one
+   button per alternative, and Contact. That is four controls with three approved CVs, so
+   the row must wrap rather than squeeze — otherwise the labels truncate at mobile widths
+   and at 200% zoom. `flex-basis` keeps two per line before dropping to one. */
+#twin-reco-panel .form, #twin-reco-panel > div > div {
+  flex-wrap: wrap !important;
+}
+#twin-reco-panel button {
+  flex: 1 1 220px !important;
+  min-width: 0 !important;
 }
 .twin-contact-linkedin {
   color: var(--twin-link) !important;
